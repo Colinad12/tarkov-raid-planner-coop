@@ -132,7 +132,8 @@ async def main():
         # --- shared selection and route
         ids = await A.ev("[...app.view.active, ...app.view.available].slice(0, 3).map((q) => q.id)")
         await A.ev(f"(() => {{ {json.dumps(ids)}.forEach((id) => app.selected.add(id)); selectionChanged(); }})()")
-        check("B receives the selection", await B.wait(f"JSON.stringify([...app.selected].sort()) === {json.dumps(json.dumps(sorted(ids), separators=(",", ":")))}"),
+        expected = json.dumps(json.dumps(sorted(ids), separators=(",", ":")))  # a JS string literal
+        check("B receives the selection", await B.wait(f"JSON.stringify([...app.selected].sort()) === {expected}"),
               await B.ev("JSON.stringify([...app.selected])"))
         check("B computed a route from it", await B.wait("app.route && app.route.stops.length > 0"), await B.ev("String(app.route && app.route.stops.length)"))
         check("A has the same number of stops", await A.wait("app.route && app.route.stops.length > 0") and
