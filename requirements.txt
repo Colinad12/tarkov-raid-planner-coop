@@ -1,0 +1,2 @@
+# Only the co-op server needs this (python -m coop). The local planner still runs on the standard library.
+aiohttp>=3.10,<4

@@ -18,5 +18,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Install the co-op server dependency
+        # not available for every old Python version: the co-op tests skip themselves then
+        continue-on-error: true
+        run: python -m pip install -r requirements.txt
       - name: Run the tests
         run: python -W error::ResourceWarning -m unittest discover -s tests -v

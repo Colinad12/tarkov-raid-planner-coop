@@ -10,7 +10,7 @@ tarkov-raid-planner v1.6.0.
 |---|---|
 | Quest status | The **local planner** reads the game logs on the player's PC and pushes only the quest status to the room. No log upload. Manual ticking stays possible. |
 | Access | Secret room link (long random code). No logins. Rooms expire after inactivity (default 24 h). |
-| Stack | Python server with WebSocket (aiohttp or FastAPI, decided at M1). The standard-library-only rule of the local planner does not apply to the server. |
+| Stack | Python server with WebSocket (aiohttp, chosen at M1; see `protocol.md`). The standard-library-only rule of the local planner does not apply to the server. |
 | Deployment | Docker image plus `docker-compose.yml`, reverse proxy (Caddy or nginx) in front for HTTPS on the user's domain. |
 | Shared decisions | No room host. All members are equal and may change the shared route and selection (last write wins). |
 | Room size | At most 5 players per room. |
@@ -27,7 +27,7 @@ tarkov-raid-planner v1.6.0.
 ## Milestones
 
 1. **M0** Fork baseline, tests green (done).
-2. **M1** Room + WebSocket hub, shared tick state, rooms expire, tests.
+2. **M1** Room + WebSocket hub, shared tick state, rooms expire, tests (done, v0.2.0).
 3. **M2** UI: join by link, member list, live ticks and route.
 4. **M3** Local planner pushes quest status from logs.
 5. **M4** Dockerfile, compose, Caddy example, deployment guide.

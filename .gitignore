@@ -5,6 +5,7 @@ user/
 python/
 export/
 .update/
+.venv/
 
 __pycache__/
 *.pyc
