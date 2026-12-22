@@ -1,0 +1,13 @@
+# Personal data: account-related logs, level, marks. Never hand on or commit.
+user/
+
+# Portable Python (downloaded by start.bat when needed) and local exports
+python/
+export/
+.update/
+
+__pycache__/
+*.pyc
+*.tmp
+.vscode/
+.idea/

@@ -1,0 +1,396 @@
+{
+ "streets-of-tarkov": {
+  "bounds": [
+   [
+    323,
+    -295
+   ],
+   [
+    -280,
+    532
+   ]
+  ],
+  "svgBounds": null,
+  "transform": [
+   0.38,
+   0,
+   0.38,
+   0
+  ],
+  "coordinateRotation": 180,
+  "svgLayer": "Ground_Level",
+  "svg": "streets-of-tarkov.svg",
+  "viewBox": [
+   0.0,
+   0.0,
+   605.32395,
+   831.57753
+  ]
+ },
+ "ground-zero": {
+  "bounds": [
+   [
+    249,
+    -124
+   ],
+   [
+    -99,
+    364
+   ]
+  ],
+  "svgBounds": null,
+  "transform": [
+   0.524,
+   167.3,
+   0.524,
+   65.1
+  ],
+  "coordinateRotation": 180,
+  "svgLayer": "Ground_Level",
+  "svg": "ground-zero.svg",
+  "viewBox": [
+   0.0,
+   0.0,
+   348.92543,
+   488.44792
+  ]
+ },
+ "customs": {
+  "bounds": [
+   [
+    705.64,
+    -305.53
+   ],
+   [
+    -365.64,
+    235.54
+   ]
+  ],
+  "svgBounds": [
+   [
+    698,
+    -307
+   ],
+   [
+    -372,
+    237
+   ]
+  ],
+  "transform": [
+   0.23896557775529176,
+   168.6241482183996,
+   0.23896557775529176,
+   136.3617596092633
+  ],
+  "coordinateRotation": 180,
+  "svgLayer": "Ground_Level",
+  "svg": "customs.svg",
+  "viewBox": [
+   0.0,
+   0.0,
+   1062.4827,
+   535.17401
+  ]
+ },
+ "factory": {
+  "bounds": [
+   [
+    85.54,
+    -83.54
+   ],
+   [
+    -71.54,
+    73.54
+   ]
+  ],
+  "svgBounds": [
+   [
+    77,
+    -64.5
+   ],
+   [
+    -65.5,
+    67.4
+   ]
+  ],
+  "transform": [
+   1.629765625,
+   119.85296406250002,
+   1.629765625,
+   139.41015156250003
+  ],
+  "coordinateRotation": 90,
+  "svgLayer": "Ground_Floor",
+  "svg": "factory.svg",
+  "viewBox": [
+   0.0,
+   0.0,
+   130.81831,
+   141.23242
+  ]
+ },
+ "icebreaker": {
+  "bounds": [
+   [
+    21.9,
+    -90.7
+   ],
+   [
+    -22.099420166015626,
+    90.2
+   ]
+  ],
+  "svgBounds": null,
+  "transform": [
+   1.4151464897733554,
+   30.99170812603648,
+   1.4151464897733554,
+   128.35378662244335
+  ],
+  "coordinateRotation": 180,
+  "svgLayer": null,
+  "svg": null,
+  "viewBox": null
+ },
+ "interchange": {
+  "bounds": [
+   [
+    640,
+    -478.8
+   ],
+   [
+    -456.6,
+    462.4
+   ]
+  ],
+  "svgBounds": [
+   [
+    598,
+    -442
+   ],
+   [
+    -433,
+    426
+   ]
+  ],
+  "transform": [
+   0.23344884187488602,
+   149.40725879992706,
+   0.23344884187488602,
+   129.91593048969543
+  ],
+  "coordinateRotation": 180,
+  "svgLayer": "Ground_Level",
+  "svg": "interchange.svg",
+  "viewBox": [
+   0.0,
+   0.0,
+   1127.6852,
+   947.02582
+  ]
+ },
+ "the-lab": {
+  "bounds": [
+   [
+    -80,
+    -477
+   ],
+   [
+    -287,
+    -193
+   ]
+  ],
+  "svgBounds": null,
+  "transform": [
+   0.575,
+   281.2,
+   0.575,
+   193.7
+  ],
+  "coordinateRotation": 270,
+  "svgLayer": null,
+  "svg": null,
+  "viewBox": null
+ },
+ "the-labyrinth": {
+  "bounds": [
+   [
+    -52,
+    -37
+   ],
+   [
+    53,
+    76
+   ]
+  ],
+  "svgBounds": null,
+  "transform": [
+   2.115,
+   85.5,
+   2.115,
+   128.0
+  ],
+  "coordinateRotation": 270,
+  "svgLayer": null,
+  "svg": null,
+  "viewBox": null
+ },
+ "lighthouse": {
+  "bounds": [
+   [
+    515,
+    -998
+   ],
+   [
+    -545,
+    725
+   ]
+  ],
+  "svgBounds": null,
+  "transform": [
+   0.2,
+   0,
+   0.2,
+   0
+  ],
+  "coordinateRotation": 180,
+  "svgLayer": "Ground_Level",
+  "svg": "lighthouse.svg",
+  "viewBox": [
+   0.0,
+   0.0,
+   1059.3752,
+   1722.9499
+  ]
+ },
+ "reserve": {
+  "bounds": [
+   [
+    289,
+    -293
+   ],
+   [
+    -303,
+    244
+   ]
+  ],
+  "svgBounds": [
+   [
+    289,
+    -274
+   ],
+   [
+    -303,
+    272
+   ]
+  ],
+  "transform": [
+   0.395,
+   122.0,
+   0.395,
+   137.65
+  ],
+  "coordinateRotation": 180,
+  "svgLayer": "Ground_Level",
+  "svg": "reserve.svg",
+  "viewBox": [
+   0.0,
+   0.0,
+   827.28742,
+   761.16437
+  ]
+ },
+ "shoreline": {
+  "bounds": [
+   [
+    504,
+    -415
+   ],
+   [
+    -1056,
+    618
+   ]
+  ],
+  "svgBounds": null,
+  "transform": [
+   0.16,
+   83.2,
+   0.16,
+   111.1
+  ],
+  "coordinateRotation": 180,
+  "svgLayer": "Ground_Level",
+  "svg": "shoreline.svg",
+  "viewBox": [
+   0.0,
+   0.0,
+   1559.5717,
+   1032.4935
+  ]
+ },
+ "terminal": {
+  "bounds": [
+   [
+    420,
+    -550
+   ],
+   [
+    -390.0073242187499,
+    429.9999999999999
+   ]
+  ],
+  "svgBounds": [
+   [
+    463,
+    -580
+   ],
+   [
+    -433,
+    475
+   ]
+  ],
+  "transform": [
+   0.2612244897959184,
+   109.71428571428572,
+   0.2612244897959184,
+   143.67346938775512
+  ],
+  "coordinateRotation": 180,
+  "svgLayer": "Ground_Level",
+  "svg": "terminal.svg",
+  "viewBox": [
+   0.0,
+   0.0,
+   887.70096,
+   1043.9554
+  ]
+ },
+ "woods": {
+  "bounds": [
+   [
+    646,
+    -914
+   ],
+   [
+    -761,
+    442
+   ]
+  ],
+  "svgBounds": null,
+  "transform": [
+   0.1855,
+   112.95,
+   0.1855,
+   167.85
+  ],
+  "coordinateRotation": 180,
+  "svgLayer": "Ground_Level",
+  "svg": "woods.svg",
+  "viewBox": [
+   0.0,
+   0.0,
+   1472.7926,
+   1420.5995
+  ]
+ }
+}
