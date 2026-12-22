@@ -12,6 +12,8 @@ tarkov-raid-planner v1.6.0.
 | Access | Secret room link (long random code). No logins. Rooms expire after inactivity (default 24 h). |
 | Stack | Python server with WebSocket (aiohttp or FastAPI, decided at M1). The standard-library-only rule of the local planner does not apply to the server. |
 | Deployment | Docker image plus `docker-compose.yml`, reverse proxy (Caddy or nginx) in front for HTTPS on the user's domain. |
+| Shared decisions | No room host. All members are equal and may change the shared route and selection (last write wins). |
+| Room size | At most 5 players per room. |
 | Server access | Image, compose file and guide are built here; deploying is done by the user (credentials never shared in chat). |
 
 ## Architecture sketch
@@ -32,5 +34,4 @@ tarkov-raid-planner v1.6.0.
 
 ## Open questions
 
-- Which player owns shared decisions (route, selection): everybody, or a room host?
-- Rate limits and maximum room size on a public server.
+- Rate limits and room creation limits on a public server.
