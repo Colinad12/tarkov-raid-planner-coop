@@ -22,7 +22,9 @@ import zipfile
 
 from . import net
 
-REPO = "Colinad12/tarkov-raid-planner"
+# Must be this fork: the original project has no co-op, and a higher version number there would "update" the co-op away.
+# While the repository is private GitHub answers 404 for this anonymous request and the check just reports an error.
+REPO = "Colinad12/tarkov-raid-planner-coop"
 API_LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
 MAX_ZIP = 60 * 1024 * 1024

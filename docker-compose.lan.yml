@@ -1,0 +1,13 @@
+# Test setup inside your home network, plain http, no domain and no certificate:
+#   docker compose -f docker-compose.lan.yml up -d --build
+# Then use http://<server address>:8780 as the server in the planner. Do not expose this to the internet.
+services:
+  coop:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["8780:8780"]
+    # no reverse proxy here, so the X-Forwarded-For header must not be trusted
+    command: ["python", "-m", "coop", "--host", "0.0.0.0", "--port", "8780"]

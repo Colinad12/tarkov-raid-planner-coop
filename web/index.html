@@ -13,6 +13,7 @@
     <span id="log-stand" class="muted" title="Time of the most recently read log file">Log status: –</span>
     <span class="spacer"></span>
     <span id="player" class="muted"></span>
+    <button id="btn-coop" class="ghost" title="Plan together with friends">Co-op</button>
     <button id="btn-refresh" class="ghost" title="Sync with the log again">Re-sync</button>
     <button id="btn-update" class="ghost" title="Fetch the game data from tarkov.dev">Update data</button>
     <button id="btn-settings" class="ghost">Settings</button>
@@ -71,6 +72,11 @@
     </form>
   </dialog>
 
+  <dialog id="coop" aria-label="Co-op">
+    <div id="coop-body"></div>
+  </dialog>
+
+  <script src="coop.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

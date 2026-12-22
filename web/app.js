@@ -78,6 +78,7 @@ async function init() {
   await loadMaps();
   const wanted = (location.hash.match(/^#map=([\w-]+)$/) || [])[1] || store.get("lastMap", null);
   if (wanted && app.maps.some((m) => m.key === wanted)) await loadMap(wanted);
+  await coop.init(); // after the first map, so a room's plan can be applied to it
 }
 
 async function refreshState() {
@@ -173,6 +174,8 @@ async function loadMap(key) {
   const saved = store.get("route:" + key, {});
   app.spawn = saved.spawn || null;
   app.extract = saved.extract ?? null; // "" means deliberately no extract, null means not chosen yet
+  coop.pushQuests(); // the log may have changed
+  if (coop.hasPlan(key)) { await coop.applyPlan(key); return; } // the room's plan replaces the local selection
   renderQuests();
   await refreshRight();
 }
@@ -309,6 +312,7 @@ function quickAction(label, path, body, title) {
 
 function questCard(q) {
   const badges = [];
+  badges.push(...coop.badges(q.id));
   if (q.state) badges.push(h("span", { class: "badge" + (q.category === "done" ? " ready" : "") }, q.state));
   if (q.ready) badges.push(h("span", { class: "badge ready" }, "Objectives done"));
   if (q.source === "override") badges.push(h("span", { class: "badge manual" }, "manual"));
@@ -372,6 +376,7 @@ async function fillPreds(id, box) {
 function selectionChanged() {
   renderQuests();
   refreshRight();
+  coop.pushPlan();
 }
 
 async function loadPlan() {
@@ -406,7 +411,7 @@ function renderPlan() {
     nodes.push(h("div", { class: "card" }, h("h3", {}, "Map access"), plan.access.map(needLine)));
   }
   for (const quest of plan.quests) {
-    const card = h("div", { class: "card" }, h("h3", {}, quest.name));
+    const card = h("div", { class: "card" }, h("h3", {}, quest.name, " ", coop.badges(quest.id)));
     let any = false;
     for (const [section, title] of Object.entries(SECTION_TITLES)) {
       const needs = quest.needs[section];
@@ -466,15 +471,19 @@ function routeSettingsChanged() {
   store.set("route:" + app.mapKey, { spawn: app.spawn, extract: app.extract });
   app.order = null; // new start or exit: the order is recalculated
   loadRoute();
+  coop.pushPlan();
 }
 
 // Ticked stops and packing list only count for the current log status (after a new raid they start empty) and for the
 // current run of the planner (after a restart they start empty too).
+// In a co-op room the ticked stops belong to the room (shared by everyone); the packing list stays personal.
 function loadTicks(kind) {
+  if (kind === "stops" && coop.active()) return coop.ticks(app.mapKey);
   const saved = store.get(`${kind}:${app.mapKey}`, {});
   return new Set(saved.stand === app.view.log.stand && saved.session === app.state.session ? saved.keys : []);
 }
 function saveTicks(kind, checked) {
+  if (kind === "stops" && coop.active()) return; // sent to the room by the tick box
   store.set(`${kind}:${app.mapKey}`, { stand: app.view.log.stand, session: app.state.session, keys: [...checked] });
 }
 
@@ -507,7 +516,7 @@ function routeParts(r, large) {
     r.extracts.map((x) => h("option", { value: x.id, selected: x.id === r.extract }, x.label + (x.warn ? " ⚠" : ""))));
   const controls = h("div", { class: "route-controls" },
     h("label", {}, "Spawn area", spawnSelect), h("label", {}, "Extract", extractSelect),
-    app.order ? h("button", { class: "small", onclick: () => { app.order = null; loadRoute(); } }, "Recalculate order") : null);
+    app.order ? h("button", { class: "small", onclick: () => { app.order = null; loadRoute(); coop.pushPlan(); } }, "Recalculate order") : null);
 
   const pins = [];
   if (spawn) pins.push(pin(spawn, "spawn", "S", "Spawn: " + spawn.label));
@@ -534,10 +543,10 @@ function routeParts(r, large) {
 
   const info = h("div", { class: "extract-info" });
   if (extract) {
-    info.append(h("strong", {}, "Extract: " + extract.label),
-      extract.required_by.length ? h("div", { class: "muted small" }, "Required by: " + extract.required_by.join(", ")) : null,
+    info.append(...[h("strong", {}, "Extract: " + extract.label),
+      extract.required_by.length ? h("div", { class: "muted small" }, "Required by: " + extract.required_by.join(", ")) : null, // append(null) would print "null"
       h("ul", {}, (extract.conditions.length ? extract.conditions
-        : ["No special condition in the data (flare requirements are not recorded there)"]).map((c) => h("li", {}, c))));
+        : ["No special condition in the data (flare requirements are not recorded there)"]).map((c) => h("li", {}, c)))].filter(Boolean));
   } else {
     info.append(h("span", { class: "muted" }, "Choose an extract to see its conditions here."));
   }
@@ -547,6 +556,7 @@ function routeParts(r, large) {
   const tickBox = (id) => h("input", { type: "checkbox", "aria-label": "Done", checked: done.has(id), onchange: (e) => {
     e.target.checked ? done.add(id) : done.delete(id);
     saveTicks("stops", done);
+    if (coop.active()) coop.setTick(app.mapKey, id, e.target.checked);
     e.target.closest("li").classList.toggle("done", e.target.checked);
     if (app.onTick) app.onTick(done);
   } });
@@ -558,6 +568,7 @@ function routeParts(r, large) {
     ids.splice(ids.indexOf(targetId) + (after ? 1 : 0), 0, app.dragId);
     app.order = ids;
     loadRoute();
+    coop.pushPlan();
   };
   const focusStop = (stop) => { // in route mode: zoom to the stop
     const vw = view.clientWidth, vh = view.clientHeight;
@@ -577,7 +588,7 @@ function routeParts(r, large) {
     onclick: large ? () => focusStop(stop) : null }, stop.n),
   h("label", { class: "txt" }, stop.text + (stop.optional ? " (optional)" : ""), h("span", { class: "q" }, stop.quest_name)),
   tickBox(stop.id))));
-  const unplaced = h("ul", { class: "stops" }, r.unplaced.map((goal) => h("li", { class: done.has(goal.id) ? "done" : "" },
+  const unplaced = h("ul", { class: "stops" }, r.unplaced.map((goal) => h("li", { "data-id": goal.id, class: done.has(goal.id) ? "done" : "" },
     h("span", { class: "num", style: `background:${PALETTE[goal.color]};opacity:.55`,
       title: goal.btr ? "BTR: it drives around, the marker on the map shows roughly where" : "No location" }, goal.btr ? "B" : "–"),
     h("label", { class: "txt" }, goal.text + (goal.optional ? " (optional)" : ""), h("span", { class: "q" }, goal.quest_name)),
@@ -664,7 +675,7 @@ async function fillQuestDetail(q, box) {
   const objectives = h("ul", { class: "objectives" }, q.objectives.map((o) =>
     h("li", { class: o.here ? "" : "elsewhere", title: o.here ? "" : "Other location" }, o.text + (o.optional ? " (optional)" : ""))));
   const gallery = h("div", { class: "gallery" });
-  box.replaceChildren(objectives, q.wiki ? h("a", { href: q.wiki, target: "_blank", rel: "noopener noreferrer" }, "Open the wiki page") : null, gallery);
+  box.replaceChildren(...[objectives, q.wiki ? h("a", { href: q.wiki, target: "_blank", rel: "noopener noreferrer" }, "Open the wiki page") : null, gallery].filter(Boolean));
   let answer = wikiCache.get(q.id);
   if (!answer) {
     gallery.append(h("p", { class: "muted small" }, "Loading guide images from the wiki …"));

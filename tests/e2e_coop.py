@@ -1,0 +1,221 @@
+"""End-to-end check of the co-op UI: two real planners, one co-op server, two real Chrome pages (DevTools protocol).
+
+Not part of the unit test run (it needs Chrome and the game data in data/). Run it by hand after changing web/coop.js
+or web/app.js, with the Python that has aiohttp installed:
+    .venv\\Scripts\\python.exe tests\\e2e_coop.py      (set CHROME to the path of chrome.exe if it is not in the default place)
+Leaves a screenshot of the co-op panel in the temp folder.
+"""
+import asyncio, json, os, shutil, subprocess, sys, tempfile, time, urllib.request
+
+import aiohttp
+
+PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PY = sys.executable
+CHROME = os.environ.get("CHROME", r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+SCRATCH = tempfile.gettempdir()
+
+procs = []
+checks = []
+
+
+def check(name, ok, detail=""):
+    checks.append((name, bool(ok)))
+    print(("PASS " if ok else "FAIL ") + name + (f"  [{detail}]" if detail and not ok else ""), flush=True)
+
+
+def planner_copy(name, port):
+    root = os.path.join(tempfile.mkdtemp(prefix="planner-" + name + "-"))
+    for part in ("app", "web", "data"):
+        shutil.copytree(os.path.join(PROJECT, part), os.path.join(root, part), ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(os.path.join(PROJECT, "server.py"), root)
+    os.makedirs(os.path.join(root, "user"))
+    with open(os.path.join(root, "user", "config.json"), "w") as f:
+        json.dump({"faction": "USEC", "mode": "pve", "auto_update": False}, f)
+    procs.append(subprocess.Popen([PY, "server.py", "--port", str(port), "--no-browser", "--no-update"], cwd=root,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+    return root
+
+
+class Page:
+    def __init__(self, session, ws):
+        self.ws, self.n = ws, 0
+
+    async def cmd(self, method, **params):
+        self.n += 1
+        await self.ws.send_json({"id": self.n, "method": method, "params": params})
+        while True:
+            msg = await self.ws.receive_json()
+            if msg.get("id") == self.n:
+                if "error" in msg:
+                    raise RuntimeError(msg["error"])
+                return msg["result"]
+
+    async def ev(self, js):
+        r = await self.cmd("Runtime.evaluate", expression=js, awaitPromise=True, returnByValue=True)
+        if "exceptionDetails" in r:
+            raise RuntimeError(json.dumps(r["exceptionDetails"].get("exception", r["exceptionDetails"]))[:600])
+        return r["result"].get("value")
+
+    async def wait(self, js, timeout=15):
+        end = time.time() + timeout
+        last = None
+        while time.time() < end:
+            try:
+                last = await self.ev(js)
+                if last:
+                    return last
+            except RuntimeError as e:
+                last = str(e)
+            await asyncio.sleep(0.25)
+        return False
+
+
+async def open_page(session, url):
+    req = urllib.request.Request("http://127.0.0.1:9222/json/new?" + url, method="PUT")
+    target = json.load(urllib.request.urlopen(req))
+    ws = await session.ws_connect(target["webSocketDebuggerUrl"], max_msg_size=0)
+    page = Page(session, ws)
+    await page.cmd("Runtime.enable")
+    await page.cmd("Page.enable")
+    return page
+
+
+async def ui_start(page, action, name, server, room):
+    await page.ev("document.getElementById('btn-coop').click()")
+    await page.wait("document.querySelectorAll('#coop-body input').length === 3")
+    await page.ev(f"""(() => {{ const [n, s, r] = document.querySelectorAll('#coop-body input');
+        n.value = {json.dumps(name)}; s.value = {json.dumps(server)}; r.value = {json.dumps(room)};
+        const btns = [...document.querySelectorAll('#coop-body .actions button')];
+        btns.find((b) => b.textContent === {json.dumps('Create room' if action == 'create' else 'Join')}).click(); }})()""")
+
+
+async def main():
+    coop = subprocess.Popen([PY, "-m", "coop", "--port", "8781"], cwd=PROJECT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    procs.append(coop)
+    planner_copy("a", 8791)
+    planner_copy("b", 8792)
+    profile = tempfile.mkdtemp(prefix="chrome-")
+    procs.append(subprocess.Popen([CHROME, "--headless=new", "--remote-debugging-port=9222", f"--user-data-dir={profile}",
+                                   "--window-size=1500,950", "--no-first-run", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+    for _ in range(60):
+        try:
+            urllib.request.urlopen("http://127.0.0.1:9222/json/version"); urllib.request.urlopen("http://127.0.0.1:8791/api/maps"); urllib.request.urlopen("http://127.0.0.1:8792/api/maps"); urllib.request.urlopen("http://127.0.0.1:8781/healthz")
+            break
+        except Exception:
+            time.sleep(0.5)
+    async with aiohttp.ClientSession() as session:
+        A = await open_page(session, "http://127.0.0.1:8791/")
+        B = await open_page(session, "http://127.0.0.1:8792/")
+        for page, name in ((A, "A"), (B, "B")):
+            await page.wait("typeof app !== 'undefined' && app.state")
+            await page.ev("api('/api/setup', {pmc_level: 30, faction: 'USEC', mode: 'pve', log_dir: ''}).then(() => 1)")
+            await page.cmd("Page.reload")
+            ok = await page.wait("typeof coop !== 'undefined' && app.state && app.state.configured && app.maps.length > 0", 20)
+            check(f"{name}: planner starts and is configured", ok)
+        for page in (A, B):
+            await page.ev("loadMap('customs').then(() => 1)")
+        check("A: customs has quests to pick", await A.ev("app.view.available.length + app.view.active.length >= 3"))
+
+        # --- create + join through the real UI (includes the reload that saves the server in the CSP)
+        await ui_start(A, "create", "Alex", "http://127.0.0.1:8781", "")
+        check("A: room created and online", await A.wait("coop.status === 'online'", 20), await A.ev("coop.message + '|' + coop.status"))
+        link = await A.ev("coop.roomLink()")
+        check("room link has the expected shape", link and link.startswith("http://127.0.0.1:8781/r/"), link)
+        await B.ev("loadMap('customs').then(() => 1)")
+        await ui_start(B, "join", "Bo", "", link)
+        check("B: joined through the room link", await B.wait("coop.status === 'online'", 20), await B.ev("coop.message + '|' + coop.status"))
+        await B.wait("app.view && app.view.map.key === 'customs'")
+        check("A sees 2 members", await A.wait("coop.members.size === 2"))
+        check("B sees 2 members", await B.wait("coop.members.size === 2"))
+        check("button shows the count", await A.ev("document.getElementById('btn-coop').textContent") == "Co-op · 2")
+
+        # --- shared selection and route
+        ids = await A.ev("[...app.view.active, ...app.view.available].slice(0, 3).map((q) => q.id)")
+        await A.ev(f"(() => {{ {json.dumps(ids)}.forEach((id) => app.selected.add(id)); selectionChanged(); }})()")
+        check("B receives the selection", await B.wait(f"JSON.stringify([...app.selected].sort()) === {json.dumps(json.dumps(sorted(ids), separators=(",", ":")))}"),
+              await B.ev("JSON.stringify([...app.selected])"))
+        check("B computed a route from it", await B.wait("app.route && app.route.stops.length > 0"), await B.ev("String(app.route && app.route.stops.length)"))
+        check("A has the same number of stops", await A.wait("app.route && app.route.stops.length > 0") and
+              await A.ev("app.route.stops.length") == await B.ev("app.route.stops.length"))
+
+        # --- extract choice is shared
+        ex = await A.ev("app.route.extracts[0] && app.route.extracts[0].id")
+        await A.ev(f"(() => {{ app.extract = {json.dumps(ex)}; routeSettingsChanged(); }})()")
+        check("B receives the extract", await B.wait(f"app.extract === {json.dumps(ex)}"))
+
+        # --- ticks both ways
+        stop_a = await A.ev("app.route.stops[0].id")
+        await A.ev(f"document.querySelector('#route li[data-id=\"{stop_a}\"] input[type=checkbox]').click()")
+        check("B sees A's tick in the data", await B.wait(f"coop.ticks('customs').has({json.dumps(stop_a)})"))
+        check("B sees A's tick on screen", await B.wait(f"document.querySelector('#route li[data-id=\"{stop_a}\"]').classList.contains('done') && document.querySelector('#route li[data-id=\"{stop_a}\"] input').checked"))
+        n_stops = await B.ev("app.route.stops.length")
+        if n_stops > 1:
+            stop_b = await B.ev("app.route.stops[1].id")
+            await B.ev(f"document.querySelector('#route li[data-id=\"{stop_b}\"] input[type=checkbox]').click()")
+            check("A sees B's tick on screen", await A.wait(f"document.querySelector('#route li[data-id=\"{stop_b}\"]').classList.contains('done')"))
+
+        # --- route mode progress follows remote ticks
+        await A.ev("startRoute().then(() => 1)")
+        check("A in route mode", await A.wait("app.mode === 'route' && !document.getElementById('routemode').hidden"))
+        before = await A.ev("document.querySelector('#routemode .progress .muted').textContent")
+        if n_stops > 2:
+            stop_c = await B.ev("app.route.stops[2].id")
+            await B.ev(f"document.querySelector('#route li[data-id=\"{stop_c}\"] input[type=checkbox]').click()")
+            check("route-mode progress updates from a remote tick", await A.wait(f"document.querySelector('#routemode .progress .muted').textContent !== {json.dumps(before)}"), before)
+        await A.ev("stopRoute()")
+
+        # --- own quest status flows to the other player and shows as a badge
+        q = ids[0]
+        await A.ev(f"api('/api/override', {{quest: {json.dumps(q)}, state: 'done'}}).then(() => coop.pushQuests()).then(() => 1)")
+        check("B has A's quest status", await B.wait(f"[...coop.members.values()].some((m) => m.name === 'Alex' && m.quests[{json.dumps(q)}] === 'done')"))
+        check("B shows a teammate badge", await B.wait("document.body.innerText.includes('Alex: done')"))
+        check("A's quests did not leak the other way", await A.ev("[...coop.members.values()].find((m) => m.name === 'Bo').id !== coop.me"))
+
+        info = await A.ev("(document.querySelector('.extract-info') || {innerText: ''}).innerText")
+        check("extract info shows no stray 'null'", "null" not in info, info)
+
+        # --- screenshot of B in the room panel
+        await B.ev("coop.openPanel()")
+        shot = await B.cmd("Page.captureScreenshot", format="png")
+        import base64
+        open(os.path.join(SCRATCH, "panel-b.png"), "wb").write(base64.b64decode(shot["data"]))
+        panel = await B.ev("document.getElementById('coop-body').innerText")
+        check("panel lists both players and the link", "Alex" in panel and "Bo" in panel and "(you)" in panel and "/r/" in (await B.ev("document.querySelector('#coop-body input').value")) and "null" not in panel, panel)
+        await B.ev("document.getElementById('coop').close()")
+
+        # --- clear ticks
+        await A.ev("coop.clearTicks('customs')")
+        check("ticks are cleared for B too", await B.wait("coop.ticks('customs').size === 0 && !document.querySelector('#route li.done')"))
+
+        # --- reload B: it rejoins by itself and takes over the plan
+        await B.cmd("Page.reload")
+        check("B rejoins after a reload", await B.wait("coop.status === 'online'", 20))
+        check("B gets the room's plan back", await B.wait(f"app.selected.size === {len(ids)}", 20), await B.ev("app.selected.size"))
+
+        # --- leave
+        await B.ev("coop.forget()")
+        check("A sees B leave", await A.wait("coop.members.size === 1"))
+        check("B is a plain planner again", await B.ev("coop.status === 'off' && !coop.active()"))
+        await B.ev("loadMap('customs').then(() => 1)")
+        check("B keeps its local selection logic after leaving", await B.ev("app.view.map.key === 'customs'"))
+
+        # --- expired / unknown room
+        await B.ev("coop.connect('" + "z" * 22 + "')")
+        check("unknown room gives a readable message", await B.wait("coop.status === 'off' && coop.message.includes('does not exist')"), await B.ev("coop.message"))
+
+        errors = []
+        for page in (A, B):
+            errors.append(await page.ev("document.body.innerText.includes('Start failed')"))
+        check("no start failure on screen", not any(errors))
+
+    failed = [n for n, ok in checks if not ok]
+    print(f"\n{len(checks) - len(failed)}/{len(checks)} checks passed")
+    return 1 if failed else 0
+
+
+try:
+    code = asyncio.run(main())
+finally:
+    for p in procs:
+        p.terminate()
+sys.exit(code)

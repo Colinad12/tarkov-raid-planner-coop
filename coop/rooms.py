@@ -10,7 +10,7 @@ import time
 MAX_MEMBERS = 5
 MAX_NAME = 24
 MAX_SHARED_KEYS = 200
-MAX_KEY = 80
+MAX_KEY = 100  # "tick:<map>:<quest id>:<objective id>" is about 80 characters
 MAX_VALUE_BYTES = 16 * 1024
 MAX_QUESTS = 1000
 QUEST_STATES = ("started", "done", "failed")

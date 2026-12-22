@@ -55,7 +55,9 @@ def make_handler(planner):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.wikia.nocookie.net")
+            # connect-src: this server plus the one co-op server the user configured (if any)
+            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                             "img-src 'self' data: https://*.wikia.nocookie.net; connect-src 'self'" + planner.coop_connect_src())
             self.end_headers()
             self.wfile.write(body)
 
@@ -103,6 +105,8 @@ def make_handler(planner):
                 return self._send(200, planner.state())
             if parts == ["maps"]:
                 return self._send(200, planner.maps())
+            if parts == ["coop", "quests"]:
+                return self._send(200, planner.coop_quests())
             if len(parts) == 2 and parts[0] == "map":
                 view = planner.map_view(parts[1])
                 return self._send(200, view) if view else self._send(404, {"error": "Map or data missing"})
@@ -114,6 +118,8 @@ def make_handler(planner):
         def _api_post(self, path, body):
             if path == "/api/setup":
                 return self._send(200, planner.setup(body))
+            if path == "/api/coop/config":
+                return self._send(200, planner.set_coop(body.get("url"), body.get("name")))
             if path == "/api/check-log-dir":
                 return self._send(200, planner.check_log_dir(body.get("path")))
             if path == "/api/update-data":

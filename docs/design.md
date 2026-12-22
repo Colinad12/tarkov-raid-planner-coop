@@ -28,9 +28,21 @@ tarkov-raid-planner v1.6.0.
 
 1. **M0** Fork baseline, tests green (done).
 2. **M1** Room + WebSocket hub, shared tick state, rooms expire, tests (done, v0.2.0).
-3. **M2** UI: join by link, member list, live ticks and route.
-4. **M3** Local planner pushes quest status from logs.
-5. **M4** Dockerfile, compose, Caddy example, deployment guide.
+3. **M2** UI: join by link, member list, live ticks and route (done).
+4. **M3** Local planner pushes quest status from logs (done, v1.0.0).
+5. **M4** Dockerfile, compose, Caddy example, deployment guide (done, v1.0.0; `docs/deploy.md`).
+
+## How the pieces fit (as built)
+
+- The **browser page of the local planner** (`web/coop.js`) talks to the room over WebSocket. There is no Python client:
+  the page already knows the planner's data, and the local server (stdlib only) stays small.
+- Quest status comes from `GET /api/coop/quests` of the local server (log + manual marks, only started/done/failed) and is
+  pushed after every map load and every 30 seconds.
+- Shared keys: `plan:<map>` = `{sel, spawn, extract, order}` (empty selection deletes it), `tick:<map>:<stop id>` = `true`.
+  Each player computes the route locally from the shared plan, so no game data is needed on the server.
+- The local server's Content-Security-Policy allows exactly one extra origin: the saved co-op server. Changing it reloads the page.
+- `app/updater.py` points to this repository, otherwise a higher version number of the original project would update the
+  co-op away. While this repository is private, update checks report an error and nothing is installed.
 
 ## Open questions
 

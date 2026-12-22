@@ -6,13 +6,14 @@ GET  /healthz          liveness probe for Docker
 """
 import asyncio
 import json
-import time
+import pathlib
 from collections import defaultdict, deque
 
 from aiohttp import WSMsgType, web
 
 from .rooms import Registry, RoomError
 
+STATIC = pathlib.Path(__file__).parent / "static"
 MAX_MESSAGE = 64 * 1024
 HELLO_TIMEOUT = 10
 HEARTBEAT = 30
@@ -49,7 +50,14 @@ async def create_room(request):
     except RoomError as error:
         return web.json_response({"error": error.code}, status=503)
     recent.append(now)
-    return web.json_response({"code": room.code, "path": f"/r/{room.code}"})
+    # The local planner page (another origin) creates rooms with a plain fetch. The answer holds no credentials.
+    return web.json_response({"code": room.code, "path": f"/r/{room.code}"}, headers={"Access-Control-Allow-Origin": "*"})
+
+
+async def landing(request):
+    """Page behind a room link: tells the invited player what to do (the planner itself runs on their own PC)."""
+    return web.FileResponse(STATIC / "room.html", headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+                                                                "Referrer-Policy": "no-referrer"})
 
 
 async def healthz(request):
@@ -147,5 +155,7 @@ def make_app(registry=None, trust_proxy=False, reap_interval=REAP_INTERVAL):
     app.router.add_post("/api/rooms", create_room)
     app.router.add_get("/ws/{code}", websocket)
     app.router.add_get("/healthz", healthz)
+    app.router.add_get("/", landing)
+    app.router.add_get("/r/{code}", landing)
     app.cleanup_ctx.append(_start_reaper)
     return app

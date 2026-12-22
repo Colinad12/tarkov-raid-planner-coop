@@ -24,14 +24,14 @@ jobs:
       - name: Build the zip
         shell: pwsh
         run: |
-          $zip = "tarkov-raid-planner-${{ github.ref_name }}.zip"
-          git archive --format=zip --prefix=tarkov-raid-planner/ -o $zip HEAD
+          $zip = "tarkov-raid-planner-coop-${{ github.ref_name }}.zip"
+          git archive --format=zip --prefix=tarkov-raid-planner-coop/ -o $zip HEAD
           if ($LASTEXITCODE -ne 0) { throw "git archive failed" }
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
           $entries = $archive.Entries | ForEach-Object { $_.FullName }
           $archive.Dispose()
-          $leaks = $entries | Where-Object { $_ -match "^[^/]+/(\.git|\.github|user|export|python|tests)(/|$)" }
+          $leaks = $entries | Where-Object { $_ -match "^[^/]+/(\.git|\.github|user|export|python|tests|coop|deploy)(/|$)" }
           if ($leaks) { throw "The zip contains files that must not be shipped: $($leaks -join ', ')" }
           "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 

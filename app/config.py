@@ -16,7 +16,23 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USER_DIR = os.path.join(ROOT, "user")
 DATA_DIR = os.path.join(ROOT, "data")
 CONFIG_PATH = os.path.join(USER_DIR, "config.json")
-DEFAULTS = {"log_dir": None, "mode": "pve", "lang": "en", "pmc_level": None, "faction": None, "auto_update": True}
+DEFAULTS = {"log_dir": None, "mode": "pve", "lang": "en", "pmc_level": None, "faction": None, "auto_update": True,
+            "coop_url": None, "coop_name": None}  # co-op server origin and the player name shown in rooms
+
+_COOP_ORIGIN = re.compile(r"^(https?)://([A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(:\d{1,5})?$")
+
+
+def coop_origin(text):
+    """Normalises a co-op server address to scheme://host[:port], or None if it is not a plain http(s) origin.
+    Anything after the host (a room path, a query) is cut off. The result goes into a response header, so it is strict."""
+    text = (text or "").strip()
+    match = re.match(r"^(https?://[^/?#\s]+)", text, re.IGNORECASE)
+    if not match or text[match.end():][:1] not in ("", "/", "?", "#"):  # a space inside the host is an error, not a cut
+        return None
+    found = _COOP_ORIGIN.match(match.group(1))
+    if not found or (found.group(3) and not 0 < int(found.group(3)[1:]) < 65536):
+        return None
+    return f"{found.group(1).lower()}://{found.group(2).lower()}{found.group(3) or ''}"
 
 LOG_SESSION = re.compile(r"^log_\d{4}\.\d\d\.\d\d_")
 MAX_DEPTH = 4  # how deep below a candidate folder the search looks

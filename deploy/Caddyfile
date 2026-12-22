@@ -1,0 +1,13 @@
+{$DOMAIN} {
+	encode zstd gzip
+	# WebSockets (/ws/...) are proxied without extra settings
+	reverse_proxy coop:8780
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		# the room link is the secret, it must not travel along in a Referer header
+		Referrer-Policy no-referrer
+		-Server
+	}
+}

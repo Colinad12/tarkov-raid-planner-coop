@@ -23,7 +23,7 @@ Client to server:
 | Message | Meaning |
 |---|---|
 | `{"type": "quests", "states": {"<quest id>": "started" \| "done" \| "failed"}}` | Replaces the sender's own quest status (at most 1000 entries). |
-| `{"type": "set", "key": "...", "value": <json>}` | Writes shared state, last write wins. `null` deletes the key. Key up to 80 characters, value up to 16 KiB, 200 keys per room. |
+| `{"type": "set", "key": "...", "value": <json>}` | Writes shared state, last write wins. `null` deletes the key. Key up to 100 characters, value up to 16 KiB, 200 keys per room. |
 
 Server to client (every event goes to the whole room, the sender included, so all clients apply the same events):
 

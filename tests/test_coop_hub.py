@@ -42,6 +42,17 @@ class HubTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(rooms.valid_code(data["code"]))
         self.assertEqual(data["path"], "/r/" + data["code"])
 
+    async def test_room_creation_answers_cross_origin_fetches(self):
+        response = await self.client.post("/api/rooms", headers={"Origin": "http://127.0.0.1:8765"})
+        self.assertEqual(response.headers["Access-Control-Allow-Origin"], "*")
+
+    async def test_room_link_serves_the_landing_page(self):
+        for path in ("/", "/r/" + "a" * 22):
+            response = await self.client.get(path)
+            self.assertEqual(response.status, 200)
+            self.assertIn("text/html", response.headers["Content-Type"])
+            self.assertIn("Raid Planner Co-op", await response.text())
+
     async def test_healthz(self):
         data = await (await self.client.get("/healthz")).json()
         self.assertEqual(data, {"ok": True, "rooms": 0})

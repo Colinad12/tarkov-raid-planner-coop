@@ -1,4 +1,4 @@
-> **Co-op fork.** This project is a fork of [tarkov-raid-planner](https://github.com/Colinad12/tarkov-raid-planner) v1.6.0 that adds shared rooms for planning raids together. Work in progress, see [docs/design.md](docs/design.md).
+> **Co-op fork.** This project is a fork of [tarkov-raid-planner](https://github.com/Colinad12/tarkov-raid-planner) v1.6.0 that adds shared rooms for planning raids together, see [Co-op](#co-op-planning-together) and [docs/design.md](docs/design.md).
 
 # Tarkov Raid Planner
 
@@ -74,6 +74,20 @@ after a game patch. That needs internet once, afterwards the planner works offli
 Quest actions are in the `...` menu of each quest: Done, Active, Objectives done, Reset, Mark as any location,
 show prerequisites (and mark them all as done), wiki link.
 
+## Co-op (planning together)
+
+The **Co-op** button in the top bar connects your planner to a shared room on a co-op server (see
+[docs/deploy.md](docs/deploy.md) to run one). Up to 5 players per room, no accounts, no room host.
+
+1. One player clicks **Co-op**, enters a name and the server address (e.g. `https://coop.example.com`) and clicks **Create room**.
+2. They send the room link to the others. Everyone else clicks **Co-op**, pastes the link and clicks **Join**.
+3. From then on everybody sees live: the **selected quests, spawn, extract and stop order** per map, the **ticked stops**
+   (also in route mode), and small badges with the **quest status of the others** ("Bo: active"). The last change wins.
+   Your packing list stays your own. **Clear ticks of this map** unticks all stops for everyone, e.g. before the next raid.
+
+Only your player name, the status of your quests (started / done / failed) and the shared plan leave your PC, never log files.
+Rooms are deleted after 24 hours without activity. After a restart of the planner it rejoins your room by itself.
+
 ## What it cannot do (and why)
 
 - **Objective progress** (e.g. 3 of 5 kills) is not written to any log file, so the planner cannot know it. Use
@@ -98,6 +112,8 @@ show prerequisites (and mark them all as done), wiki link.
   quest ids, event types and times are.
 - The only network traffic: when you click **Update data** the planner downloads public files from `json.tarkov.dev`,
   `raw.githubusercontent.com` and `assets.tarkov.dev`. It sends no personal data.
+- Only if you use **Co-op**, the planner also talks to the one co-op server you entered (see above for what it sends).
+  The page is not allowed to contact any other server.
 - The planner listens on `127.0.0.1` only, so nobody else on your network can reach it.
 - Everything personal is in the folder **`user/`** (settings, your marks, parsed events). **Delete `user/` before you pass
   this folder on to someone else.** It is created again on the next start.

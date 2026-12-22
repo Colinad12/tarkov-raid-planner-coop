@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Raid Planner Co-op</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #15171a; color: #e6e6e6; }
+    main { max-width: 36rem; margin: 10vh auto; padding: 0 1rem; }
+    h1 { font-size: 1.5rem; }
+    code, input { font: 0.95rem ui-monospace, Consolas, monospace; }
+    input { width: 100%; box-sizing: border-box; padding: .5rem; background: #0e0f11; color: inherit; border: 1px solid #3a3f45; border-radius: 4px; }
+    button { margin-top: .5rem; padding: .5rem 1rem; border: 0; border-radius: 4px; background: #e6b422; color: #15171a; font-weight: 600; cursor: pointer; }
+    .muted { color: #9aa0a6; font-size: .9rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Raid Planner Co-op</h1>
+  <p id="invite">This is the server of a Raid Planner co-op room.</p>
+  <ol id="steps" hidden>
+    <li>Start your local Raid Planner (the same program you use for your own raids).</li>
+    <li>Click <strong>Co-op</strong> in the top bar and choose <strong>Join</strong>.</li>
+    <li>Paste this link:</li>
+  </ol>
+  <div id="share" hidden>
+    <input id="link" type="text" readonly aria-label="Room link">
+    <button id="copy" type="button">Copy link</button>
+  </div>
+  <p class="muted">The link is the key to the room: only send it to people you play with. Rooms are deleted after 24 hours without activity.</p>
+</main>
+<script>
+  var match = location.pathname.match(/^\/r\/([A-Za-z0-9_-]+)$/);
+  if (match) {
+    document.getElementById("invite").textContent = "You have been invited to a raid planning room.";
+    document.getElementById("steps").hidden = false;
+    document.getElementById("share").hidden = false;
+    var link = document.getElementById("link");
+    link.value = location.href.split(/[?#]/)[0];
+    document.getElementById("copy").addEventListener("click", function () {
+      link.select();
+      if (navigator.clipboard) navigator.clipboard.writeText(link.value);
+    });
+  }
+</script>
+</body>
+</html>

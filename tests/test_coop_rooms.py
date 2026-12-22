@@ -62,7 +62,7 @@ class RoomTests(unittest.TestCase):
 
     def test_bad_quest_data_is_refused(self):
         a = self.room.join("a", 0)
-        for states in (None, [], {"q": "weird"}, {"": "done"}, {"q" * 200: "done"}, {1: "done"}):
+        for states in (None, [], {"q": "weird"}, {"": "done"}, {"q" * 300: "done"}, {1: "done"}):
             with self.assertRaises(rooms.RoomError, msg=repr(states)):
                 self.room.handle(a.id, {"type": "quests", "states": states}, 0)
         with self.assertRaises(rooms.RoomError):
@@ -85,7 +85,7 @@ class RoomTests(unittest.TestCase):
 
     def test_shared_limits(self):
         a = self.room.join("a", 0)
-        bad = [{"type": "set", "key": "", "value": 1}, {"type": "set", "key": "k" * 81, "value": 1},
+        bad = [{"type": "set", "key": "", "value": 1}, {"type": "set", "key": "k" * (rooms.MAX_KEY + 1), "value": 1},
                {"type": "set", "key": 5, "value": 1},
                {"type": "set", "key": "big", "value": "x" * rooms.MAX_VALUE_BYTES}]
         for msg in bad:

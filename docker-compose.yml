@@ -1,0 +1,31 @@
+# Co-op server behind Caddy, which gets the HTTPS certificate for your domain automatically.
+# Needs a .env file next to this one (copy .env.example) and the ports 80 and 443 reachable from the internet.
+services:
+  coop:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    expose: ["8780"] # only reachable by Caddy inside the compose network, never published
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      coop:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in the .env file, e.g. DOMAIN=coop.example.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # the certificates
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

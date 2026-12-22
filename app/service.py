@@ -139,6 +139,7 @@ class Planner:
             "detected_log_dirs": [{"path": f["path"], "sessions": f["sessions"],
                                    "newest_text": time.strftime("%d.%m.%Y %H:%M", time.localtime(f["newest"])) if f["newest"] else None}
                                   for f in found],
+            "coop": {"url": cfg["coop_url"], "name": cfg["coop_name"]},
             "has_data": catalog is not None,
             "has_maps": bool(mapassets.load(self.maps_dir)),
             "data": ({k: self._meta["meta"].get(k) for k in ("mode", "lang", "fetched_at")} if catalog else None),
@@ -178,6 +179,38 @@ class Planner:
                        auto_update=bool(payload.get("auto_update", cfg["auto_update"])))
             config.save(cfg, self.config_path)
         return self.state()
+
+    # --- Co-op ------------------------------------------------------------------------------------------------
+
+    def set_coop(self, url, name):
+        """Remembers the co-op server and the player name. The server origin also becomes part of the page's
+        Content-Security-Policy (see coop_connect_src), so only that one server can be contacted by the page."""
+        origin = config.coop_origin(url) if url else None
+        if url and origin is None:
+            raise SetupError("Please enter the server address like https://coop.example.com")
+        with self._lock:
+            cfg = self.config()
+            cfg["coop_url"] = origin
+            cfg["coop_name"] = " ".join(str(name or "").split())[:24] or None
+            config.save(cfg, self.config_path)
+        return {"url": cfg["coop_url"], "name": cfg["coop_name"]}
+
+    def coop_connect_src(self):
+        """Extra connect-src sources for the CSP: the configured co-op server over http(s) and ws(s), or nothing."""
+        origin = config.coop_origin(self.config().get("coop_url"))
+        if not origin:
+            return ""
+        return f" {origin} {'ws' + origin[4:]}"
+
+    def coop_quests(self):
+        """The player's own quest status for the room: {quest id: "started" | "done" | "failed"}. Only the status
+        leaves the PC, never log lines. Quests the planner only guesses (locked, available ...) are left out."""
+        catalog = self.catalog()
+        if catalog is None:
+            return {}
+        _, _, _, _, info = self._states(catalog)
+        names = {"active": "started", "done": "done", "failed": "failed"}
+        return {quest_id: names[row["category"]] for quest_id, row in info.items() if row["category"] in names}
 
     # --- Log sync ---------------------------------------------------------------------------------------------
 
