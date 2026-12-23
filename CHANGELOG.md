@@ -3,6 +3,12 @@
 All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-23
+
+### Fixed
+- The planner no longer remembers the spawn and extract of the last time. They only count for the current run of the planner
+  (like the ticked stops) and start empty after a restart. Inside a co-op room the room's plan decides anyway.
+
 ## [1.1.0] - 2026-12-23
 
 ### Added

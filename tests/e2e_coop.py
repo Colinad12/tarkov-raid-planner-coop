@@ -15,6 +15,7 @@ CHROME = os.environ.get("CHROME", r"C:\Program Files\Google\Chrome\Application\c
 SCRATCH = tempfile.gettempdir()
 
 procs = []
+running = {}  # planner port -> (folder, process)
 checks = []
 
 
@@ -31,9 +32,29 @@ def planner_copy(name, port):
     os.makedirs(os.path.join(root, "user"))
     with open(os.path.join(root, "user", "config.json"), "w") as f:
         json.dump({"faction": "USEC", "mode": "pve", "auto_update": False}, f)
-    procs.append(subprocess.Popen([PY, "server.py", "--port", str(port), "--no-browser", "--no-update"], cwd=root,
-                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+    start_planner(root, port)
     return root
+
+
+def start_planner(root, port):
+    proc = subprocess.Popen([PY, "server.py", "--port", str(port), "--no-browser", "--no-update"], cwd=root,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    procs.append(proc)
+    running[port] = (root, proc)
+
+
+def restart_planner(port):
+    """Stops the planner process and starts it again: a new run, so a new session id."""
+    root, proc = running[port]
+    proc.terminate()
+    proc.wait(10)
+    start_planner(root, port)
+    for _ in range(40):
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/api/maps")
+            return
+        except Exception:
+            time.sleep(0.25)
 
 
 class Page:
@@ -274,6 +295,20 @@ async def main():
         check("B is a plain planner again", await B.ev("coop.status === 'off' && !coop.active()"))
         await B.ev("loadMap('customs').then(() => 1)")
         check("B keeps its local selection logic after leaving", await B.ev("app.view.map.key === 'customs'"))
+
+        # --- spawn and extract only last for one run of the planner
+        spawn_key = await B.ev("app.route.spawn_areas[0].key")
+        extract_id = await B.ev("app.route.extracts[0].id")
+        await B.ev("(() => { app.spawn = " + json.dumps(spawn_key) + "; app.extract = " + json.dumps(extract_id) + "; routeSettingsChanged(); })()")
+        await B.cmd("Page.reload")
+        same_run = "app.view && app.view.map.key === 'customs' && app.spawn === " + json.dumps(spawn_key) + " && app.extract === " + json.dumps(extract_id)
+        check("spawn and extract stay while the same run of the planner continues", await B.wait(same_run, 20),
+              await B.ev("app.spawn + ' ' + app.extract"))
+        restart_planner(8792)
+        await B.cmd("Page.reload")
+        check("spawn and extract are forgotten after a restart of the planner",
+              await B.wait("app.view && app.view.map.key === 'customs' && app.spawn === null && app.extract === null", 20),
+              await B.ev("app.spawn + ' ' + app.extract"))
 
         # --- expired / unknown room
         await B.ev("coop.connect('" + "z" * 22 + "')")

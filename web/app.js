@@ -176,7 +176,9 @@ async function loadMap(key) {
   const known = new Set([...app.view.active, ...app.view.available, ...app.view.gated, ...app.view.anywhere_active, ...app.view.anywhere_available].map((q) => q.id));
   app.selected = sameMap ? new Set([...app.selected].filter((id) => known.has(id))) : new Set();
   if (!sameMap) for (const kind of ["pack", "stops"]) store.set(`${kind}:${key}`, {}); // another map: ticks start fresh
-  const saved = store.get("route:" + key, {});
+  // Spawn and extract only count for the current run of the planner, like the ticked stops: after a restart they start empty.
+  const stored = store.get("route:" + key, {});
+  const saved = stored.session === app.state.session ? stored : {};
   app.spawn = saved.spawn || null;
   app.extract = saved.extract ?? null; // "" means deliberately no extract, null means not chosen yet
   coop.pushQuests(); // the log may have changed
@@ -473,7 +475,7 @@ async function loadRoute() {
 }
 
 function routeSettingsChanged() {
-  store.set("route:" + app.mapKey, { spawn: app.spawn, extract: app.extract });
+  store.set("route:" + app.mapKey, { spawn: app.spawn, extract: app.extract, session: app.state.session });
   app.order = null; // new start or exit: the order is recalculated
   loadRoute();
   coop.pushPlan();
