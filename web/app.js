@@ -51,6 +51,7 @@ const HIDDEN_LABELS = {
 };
 
 const app = {
+  loadSeq: 0, // counts loadMap calls: a late answer of an older call must not overwrite a newer map
   search: "", state: null, maps: [], mapKey: null, view: null, selected: new Set(), plan: null, openPreds: new Set(), busy: false,
   route: null, order: null, spawn: null, extract: null, zoom: { z: 1, x: 0, y: 0 },
   mode: "plan", // "plan" = planning, "route" = route mode with the large map
@@ -141,7 +142,7 @@ async function loadMaps() {
   app.maps = app.state.has_data ? await api("/api/maps") : [];
   const list = $("maps");
   list.replaceChildren(...app.maps.map((map) => h("li", {},
-    h("button", { "data-key": map.key, onclick: () => loadMap(map.key) }, map.name))));
+    h("button", { "data-key": map.key, onclick: () => { coop.pushMap(map.key); loadMap(map.key); } }, map.name))));
   if (app.mapKey) markCurrentMap();
 }
 
@@ -156,16 +157,20 @@ function markCurrentMap() {
 // Choosing another map starts with nothing selected. Reloading the same map (re-sync, Done, update) keeps the selection.
 async function loadMap(key) {
   const sameMap = key === app.mapKey;
+  const seq = ++app.loadSeq;
   app.mapKey = key;
   store.set("lastMap", key);
   markCurrentMap();
   $("quests").replaceChildren(h("p", { class: "muted" }, "Syncing with the quest log …"));
+  let view;
   try {
-    app.view = await api("/api/map/" + encodeURIComponent(key));
+    view = await api("/api/map/" + encodeURIComponent(key));
   } catch (error) {
-    $("quests").replaceChildren(h("p", { class: "error" }, error.message));
+    if (seq === app.loadSeq) $("quests").replaceChildren(h("p", { class: "error" }, error.message));
     return;
   }
+  if (seq !== app.loadSeq) return; // another map was chosen meanwhile (e.g. by a teammate)
+  app.view = view;
   const log = app.view.log;
   $("log-stand").textContent = log.found ? `Log status: ${log.stand_text || "–"} (${log.ms} ms)` : "Log status: no log folder found";
   const known = new Set([...app.view.active, ...app.view.available, ...app.view.gated, ...app.view.anywhere_active, ...app.view.anywhere_available].map((q) => q.id));
@@ -617,12 +622,13 @@ function renderRouteCard() {
     h("div", { class: "section-head" }, h("h3", {}, "Map & route"),
       h("span", { class: "head-actions" },
         h("button", { class: "small", onclick: exportHtml, title: "Standalone HTML file for a second monitor" }, "Export"),
-        h("button", { class: "primary", onclick: startRoute }, "Start route ▶"))),
+        coop.startButton())),
     p.controls, p.view, p.info, h("div", { class: "muted small" }, p.summary),
     r.stops.length ? p.list : h("p", { class: "muted small" }, "None of the selected goals has a position on this map."),
     p.hasUnplaced ? h("div", { class: "need-title" }, "No fixed location (not in the route)") : null,
     p.hasUnplaced ? p.unplaced : null));
   p.view.refit();
+  coop.updateStartButton();
 }
 
 // Route mode: large map, next to it the stops with checkboxes, extract info and the packing list.
@@ -645,6 +651,7 @@ function stopRoute() {
   $("routemode").hidden = true;
   document.body.classList.remove("noscroll");
   if (app.route) renderRouteCard();
+  coop.syncMap(); // a teammate may have chosen another map while this player was in route mode
 }
 
 // Route mode: the quests in this plan. A click opens its objectives and the guide images of the Tarkov wiki

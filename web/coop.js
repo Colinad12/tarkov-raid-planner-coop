@@ -15,6 +15,8 @@ const coop = {
   members: new Map(), // member id -> { id, name, quests }
   shared: {}, // key -> value, mirror of the room (plan:<map>, tick:<map>:<stop id>)
   retry: 0, timer: null, lastQuests: "", message: "",
+  fired: false, // the route window was opened for the current "everybody is ready"
+  busy: Promise.resolve(), // the map/plan load that was started by the room; the route window waits for it
 
   active() { return this.status === "online" || this.status === "reconnecting"; },
   roomLink() { return app.state.coop.url + "/r/" + this.code; },
@@ -114,6 +116,7 @@ const coop = {
   },
 
   forget() { // back to the local planner
+    if (this.status === "online" && this.me != null) this.send({ type: "set", key: "ready:" + this.me, value: null });
     this.drop();
     this.status = "off";
     this.code = this.me = null;
@@ -146,31 +149,112 @@ const coop = {
       this.members.set(m.member.id, { ...m.member, quests: {} });
     } else if (m.type === "left") {
       this.members.delete(m.member);
+      // Clients clean up the ready mark of whoever left (the server does not know about it). Idempotent, so every client does it.
+      if (("ready:" + m.member) in this.shared) this.setShared("ready:" + m.member, null);
     } else if (m.type === "quests") {
       const member = this.members.get(m.member);
       if (member) member.quests = m.states;
       if (m.member !== this.me) this.questsChanged();
     } else if (m.type === "set") {
       if (m.value === null) delete this.shared[m.key]; else this.shared[m.key] = m.value;
-      if (m.by !== this.me) this.remoteSet(m.key);
+      // The echo of our own map click matters too: when two players click at the same moment, the server's order decides
+      // which map wins, and a player whose click came first still has to follow the other one.
+      if (m.by !== this.me || m.key === "map") this.remoteSet(m.key);
     } else if (m.type === "error") {
       this.message = "The server refused the last change (" + m.code + ").";
     }
     this.refresh();
+    this.updateStartButton();
+    this.checkGo();
   },
 
-  afterJoin() { // joined or reconnected: take over the room's plan for the map on screen, or publish ours
+  afterJoin() { // joined or reconnected: follow the room's map and plan, or publish ours
+    const roomMap = this.shared.map;
+    if (roomMap && roomMap !== app.mapKey) { this.syncMap(); return; }
+    if (!roomMap && app.mapKey) this.pushMap(app.mapKey);
     if (!app.view) return;
-    if (("plan:" + app.mapKey) in this.shared) this.applyPlan(app.mapKey);
+    if (("plan:" + app.mapKey) in this.shared) this.busy = this.applyPlan(app.mapKey);
     else if (app.selected.size) this.pushPlan();
     else this.questsChanged();
   },
 
   remoteSet(key) {
+    if (key === "map") { this.syncMap(); return; }
     const [kind, map, ...rest] = key.split(":");
     if (!app.view || map !== app.mapKey) return;
-    if (kind === "plan") this.applyPlan(map);
+    if (kind === "plan") this.busy = this.applyPlan(map);
     else if (kind === "tick") this.tickChanged(rest.join(":"));
+  },
+
+  // --- One map for the whole room ("one PC with several mice") ------------------------------------------------
+
+  // Only a click of this player on the map list calls this, never loadMap itself: a remote switch must not be sent back.
+  pushMap(key) {
+    if (this.active() && this.shared.map !== key) this.setShared("map", key);
+  },
+
+  syncMap() { // go to the room's map; in route mode this waits until the player leaves it (stopRoute calls this again)
+    const want = this.shared.map;
+    if (!this.active() || !want || want === app.mapKey || app.mode === "route") return;
+    if (!app.maps.some((m) => m.key === want)) return; // this PC has no data for that map
+    this.busy = loadMap(want);
+  },
+
+  // --- Ready queue on the start button ------------------------------------------------------------------------
+  // Everybody marks themselves ready with ready:<member id> = {map, plan}. A mark only counts while the room is still on
+  // that map with that plan, so any change of map, selection, spawn, extract or order cancels all marks without anyone
+  // having to delete other people's keys. When all members are ready, every client opens the route window by itself.
+
+  curMap() { return this.shared.map || app.mapKey; },
+  fingerprint(map) { return JSON.stringify(this.shared["plan:" + map] ?? null); },
+  isReady(id) {
+    const mark = this.shared["ready:" + id];
+    const map = this.curMap();
+    return !!mark && mark.map === map && mark.plan === this.fingerprint(map);
+  },
+  readyCount() { return [...this.members.keys()].filter((id) => this.isReady(id)).length; },
+
+  toggleReady() {
+    if (this.status !== "online" || !app.selected.size) return;
+    const key = "ready:" + this.me;
+    const map = this.curMap();
+    this.setShared(key, this.isReady(this.me) ? null : { map, plan: this.fingerprint(map) });
+    this.updateStartButton();
+    this.checkGo();
+  },
+
+  checkGo() {
+    const all = this.status === "online" && this.members.size > 0 && [...this.members.keys()].every((id) => this.isReady(id));
+    if (!all) { this.fired = false; return; }
+    if (this.fired) return; // opened once for this round; our own ready mark is removed in launch()
+    this.fired = true;
+    this.launch();
+  },
+
+  async launch() {
+    this.setShared("ready:" + this.me, null); // otherwise leaving the route window with Esc would open it again
+    await this.busy; // the map and plan of the room may still be loading
+    if (app.mode === "route" || !app.view || app.view.map.key !== this.curMap() || !app.selected.size) return;
+    await startRoute();
+  },
+
+  startButton() {
+    return h("button", { class: "primary", id: "btn-start", onclick: () => { this.status === "online" ? this.toggleReady() : startRoute(); } }, "Start route ▶");
+  },
+
+  updateStartButton() { // in place: redrawing the route card would rebuild the map
+    const button = $("btn-start");
+    if (!button) return;
+    const total = this.members.size;
+    if (this.status !== "online" || total < 2) {
+      button.textContent = "Start route ▶";
+      button.title = "";
+      return;
+    }
+    const mine = this.isReady(this.me);
+    const names = (ready) => [...this.members.values()].filter((m) => this.isReady(m.id) === ready).map((m) => m.name).join(", ") || "nobody";
+    button.textContent = mine ? `Ready ✓ ${this.readyCount()}/${total}` : `Start route ▶ ${this.readyCount()}/${total} ready`;
+    button.title = `Ready: ${names(true)}. Waiting for: ${names(false)}. The route opens for everybody when all are ready. Click to ${mine ? "cancel" : "get ready"}.`;
   },
 
   // --- Own quest status ---------------------------------------------------------------------------------------
@@ -304,6 +388,7 @@ const coop = {
       const counts = Object.values(member.quests);
       const mine = [...app.selected].map((id) => member.quests[id]);
       return h("li", {}, h("strong", {}, member.name), member.id === this.me ? h("span", { class: "muted" }, " (you)") : null,
+        this.isReady(member.id) && this.members.size > 1 ? h("span", { class: "badge ready" }, "ready") : null,
         h("span", { class: "muted small" }, ` · ${counts.filter((s) => s === "started").length} active, ${counts.filter((s) => s === "done").length} done`
           + (app.selected.size ? ` · of the selection: ${mine.filter((s) => s === "started").length} active, ${mine.filter((s) => s === "done").length} done` : "")));
     });

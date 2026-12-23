@@ -3,6 +3,20 @@
 All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-23
+
+### Added
+- **One map for the whole room:** choosing a map moves everybody to it (with the room's plan). Players in route mode follow
+  after leaving it. Players who click different maps at the same moment all end on the same one.
+- **Ready queue on the start button:** "Start route ▶ 1/3 ready", "Ready ✓ 2/3", and when the last player is ready the route
+  window opens for all. The names of who is ready are in the button's tooltip and in the Co-op panel. Changing the map or the plan
+  cancels all ready marks; a player who leaves can complete the group. Alone in a room the button works as before.
+- Joining a room takes over the room's map; the first player of a room publishes theirs.
+
+### Changed
+- A late answer for an older map no longer overwrites the newer one in the planner (`loadMap` ignores outdated answers).
+- No server change: the co-op server of v1.0.0 works as is, no redeploy needed.
+
 ## [1.0.0] - 2026-12-22
 
 ### Added

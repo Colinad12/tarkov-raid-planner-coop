@@ -40,6 +40,9 @@ tarkov-raid-planner v1.6.0.
   pushed after every map load and every 30 seconds.
 - Shared keys: `plan:<map>` = `{sel, spawn, extract, order}` (empty selection deletes it), `tick:<map>:<stop id>` = `true`.
   Each player computes the route locally from the shared plan, so no game data is needed on the server.
+- Map follow and the ready queue (v1.1.0) are built from the same generic shared keys (`map`, `ready:<member id>`, see
+  `protocol.md`), without any server change, so a new planner works with an old server. The decision "all ready" is made by
+  every client on its own from the same ordered events; `fired` makes sure it opens the route window once per round.
 - The local server's Content-Security-Policy allows exactly one extra origin: the saved co-op server. Changing it reloads the page.
 - `app/updater.py` points to this repository, otherwise a higher version number of the original project would update the
   co-op away. The repository is public, so the anonymous update check works for everyone who has the co-op zip.

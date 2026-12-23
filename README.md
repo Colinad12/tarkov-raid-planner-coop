@@ -84,6 +84,11 @@ The **Co-op** button in the top bar connects your planner to a shared room on a 
 3. From then on everybody sees live: the **selected quests, spawn, extract and stop order** per map, the **ticked stops**
    (also in route mode), and small badges with the **quest status of the others** ("Bo: active"). The last change wins.
    Your packing list stays your own. **Clear ticks of this map** unticks all stops for everyone, e.g. before the next raid.
+4. **One map for everybody:** when somebody chooses a map, all others jump to it (if you are in route mode, you follow after you leave it).
+5. **Start together:** in a room the **Start route** button becomes a queue: "Start route ▶ 1/3 ready", then "Ready ✓ 2/3".
+   When the last player is ready, the route window opens for all at once. Click again to take your ready back. Changing the
+   map, the selection, spawn, extract or order cancels everybody's ready, so nobody starts with an outdated plan.
+   If a player who is not ready leaves, the rest can start.
 
 Only your player name, the status of your quests (started / done / failed) and the shared plan leave your PC, never log files.
 Rooms are deleted after 24 hours without activity. After a restart of the planner it rejoins your room by itself.

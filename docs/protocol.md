@@ -35,5 +35,18 @@ Server to client (every event goes to the whole room, the sender included, so al
 | `{"type": "set", "key": ..., "value": ..., "by": id}` | A shared value changed. |
 | `{"type": "error", "code": "..."}` | The last message was refused (`bad_json`, `bad_message`, `bad_quests`, `bad_key`, `value_too_large`, `too_many_keys`). The socket stays open. |
 
+## Shared keys used by the planner (conventions, the server treats them all alike)
+
+| Key | Value | Meaning |
+|---|---|---|
+| `map` | map key, e.g. `"customs"` | The room's current map. Every client switches to it when it changes (not while in route mode, then after leaving it). Only a click on the map list writes it. |
+| `plan:<map>` | `{sel, spawn, extract, order}` | Selected quests, spawn, extract and stop order of that map. Removed when nothing is selected. |
+| `tick:<map>:<stop id>` | `true` | Ticked stop. |
+| `ready:<member id>` | `{map, plan}` | "I am ready": the map and the JSON text of `plan:<map>` the player saw. A mark only counts while both are unchanged, so any change of map or plan cancels all marks. Removed by its owner, and by the other clients when the owner leaves. |
+
+Ready queue: when every current member has a valid `ready` mark, each client opens the route window by itself, removes its own mark
+and waits for a possibly still loading map and plan first. A player who leaves can complete the group. The server needs no knowledge of
+any of this, so older servers work with newer planners.
+
 Close codes: `4404` room not found, `4409` room full (at most 5 players), `4410` room expired, `4400` hello missing or invalid.
 Names are made unique inside a room (`Alex`, `Alex 2`).

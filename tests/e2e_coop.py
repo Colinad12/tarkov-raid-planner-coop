@@ -94,12 +94,13 @@ async def main():
     procs.append(coop)
     planner_copy("a", 8791)
     planner_copy("b", 8792)
+    planner_copy("c", 8793)
     profile = tempfile.mkdtemp(prefix="chrome-")
     procs.append(subprocess.Popen([CHROME, "--headless=new", "--remote-debugging-port=9222", f"--user-data-dir={profile}",
                                    "--window-size=1500,950", "--no-first-run", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
     for _ in range(60):
         try:
-            urllib.request.urlopen("http://127.0.0.1:9222/json/version"); urllib.request.urlopen("http://127.0.0.1:8791/api/maps"); urllib.request.urlopen("http://127.0.0.1:8792/api/maps"); urllib.request.urlopen("http://127.0.0.1:8781/healthz")
+            urllib.request.urlopen("http://127.0.0.1:9222/json/version"); urllib.request.urlopen("http://127.0.0.1:8791/api/maps"); urllib.request.urlopen("http://127.0.0.1:8792/api/maps"); urllib.request.urlopen("http://127.0.0.1:8793/api/maps"); urllib.request.urlopen("http://127.0.0.1:8781/healthz")
             break
         except Exception:
             time.sleep(0.5)
@@ -187,6 +188,80 @@ async def main():
         # --- clear ticks
         await A.ev("coop.clearTicks('customs')")
         check("ticks are cleared for B too", await B.wait("coop.ticks('customs').size === 0 && !document.querySelector('#route li.done')"))
+
+        # --- a third player: one map for the whole room, ready queue on the start button
+        C = await open_page(session, "http://127.0.0.1:8793/")
+        await C.wait("typeof app !== 'undefined' && app.state")
+        await C.ev("api('/api/setup', {pmc_level: 30, faction: 'USEC', mode: 'pve', log_dir: ''}).then(() => 1)")
+        await C.cmd("Page.reload")
+        check("C: planner starts and is configured", await C.wait("typeof coop !== 'undefined' && app.state && app.state.configured && app.maps.length > 0", 20))
+        await ui_start(C, "join", "Cy", "", link)
+        on_customs = "app.mapKey === 'customs' && app.view && app.view.map.key === 'customs' && app.selected.size === " + str(len(ids))
+        check("C: joined and followed the room's map and plan", await C.wait("coop.status === 'online' && " + on_customs, 25),
+              await C.ev("coop.status + ' ' + app.mapKey + ' ' + app.selected.size"))
+        check("everybody sees 3 members", await A.wait("coop.members.size === 3") and await B.wait("coop.members.size === 3"))
+        pages = (("A", A), ("B", B), ("C", C))
+
+        def click_map(key):
+            return "document.querySelector('#maps button[data-key=\"" + key + "\"]').click()"
+        keys = [k for k in await A.ev("app.maps.map((m) => m.key)") if k != "customs"]
+        await A.ev(click_map(keys[0]))
+        for name, page in pages:
+            check(name + " follows the map to " + keys[0], await page.wait("app.mapKey === '" + keys[0] + "' && app.view && app.view.map.key === '" + keys[0] + "'"))
+        state_js = "app.mapKey + '|' + (app.view && app.view.map.key) + '|' + coop.shared.map"
+        await asyncio.gather(A.ev(click_map(keys[1])), B.ev(click_map(keys[2])))  # two players click at the same moment
+        await asyncio.sleep(3)
+        first = [await page.ev(state_js) for _, page in pages]
+        check("simultaneous map clicks end on one map for everybody", len(set(first)) == 1 and first[0].split("|")[0] == first[0].split("|")[2], str(first))
+        await asyncio.sleep(2)
+        second = [await page.ev(state_js) for _, page in pages]
+        check("the map does not flip back and forth", second == first, str(second))
+        await C.ev(click_map("customs"))
+        for name, page in pages:
+            check(name + " is back on customs with the shared plan", await page.wait(on_customs, 20), await page.ev("app.mapKey + ' ' + app.selected.size"))
+
+        start_click = "document.getElementById('btn-start').click()"
+        ready_js = "(() => { if (!coop.isReady(coop.me)) document.getElementById('btn-start').click(); })()"
+        unready_js = "(() => { if (coop.isReady(coop.me)) document.getElementById('btn-start').click(); })()"
+        count_js = "[...coop.members.keys()].filter((id) => coop.isReady(id)).length"
+        in_route = "app.mode === 'route' && !document.getElementById('routemode').hidden"
+        label = "document.getElementById('btn-start').textContent"
+        await A.ev(start_click)
+        check("A's click shows 1/3 on all three buttons", await A.wait(label + ".includes('Ready') && " + label + ".includes('1/3')")
+              and await B.wait(label + ".includes('1/3')") and await C.wait(label + ".includes('1/3')"), await B.ev(label))
+        check("nobody is in route mode yet", not any([await page.ev("app.mode === 'route'") for _, page in pages]))
+        await B.ev(start_click)
+        check("2/3 after the second player", await C.wait(label + ".includes('2/3')") and await A.wait(label + ".includes('2/3')"), await C.ev(label))
+        check("still no route window with 2/3", not any([await page.ev("app.mode === 'route'") for _, page in pages]))
+        await C.ev(start_click)
+        for name, page in pages:
+            check(name + ": route window opens when the third is ready", await page.wait(in_route, 15), await page.ev(label))
+        await A.ev("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))")
+        await asyncio.sleep(2)
+        check("Esc closes the route window and it stays closed", await A.ev("app.mode === 'plan'"))
+        for page in (B, C):
+            await page.ev("stopRoute()")
+        await asyncio.sleep(1)
+        check("ready marks are used up after the start", all([await page.ev(count_js) == 0 for _, page in pages]))
+
+        await A.ev(ready_js)
+        await B.ev(ready_js)
+        check("2/3 ready before the plan changes", await C.wait(count_js + " === 2"))
+        await C.ev("(() => { app.selected.delete(" + json.dumps(ids[-1]) + "); selectionChanged(); })()")
+        check("a plan change cancels everybody's ready", await A.wait(count_js + " === 0") and await B.wait(count_js + " === 0"), await A.ev(count_js))
+        await C.ev("(() => { app.selected.add(" + json.dumps(ids[-1]) + "); selectionChanged(); })()")
+        check("the plan is whole again for all", await A.wait("app.selected.size === " + str(len(ids))))
+        for page in (A, B, C):
+            await page.ev(unready_js)
+        await A.ev(ready_js)
+        await B.ev(ready_js)
+        check("A and B are ready, C is not (2/3)", await C.wait(count_js + " === 2"), await C.ev(count_js))
+        await C.ev("coop.forget()")  # the one who is missing leaves: the rest is complete
+        for name, page in (("A", A), ("B", B)):
+            check(name + ": route window opens when the missing player leaves", await page.wait(in_route, 15), await page.ev(count_js))
+        for page in (A, B):
+            await page.ev("stopRoute()")
+        check("A sees 2 members again", await A.wait("coop.members.size === 2"))
 
         # --- reload B: it rejoins by itself and takes over the plan
         await B.cmd("Page.reload")
