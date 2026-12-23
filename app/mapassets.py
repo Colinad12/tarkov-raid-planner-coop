@@ -14,6 +14,18 @@ from . import net
 MAPS_JSON_URL = "https://raw.githubusercontent.com/the-hideout/tarkov-dev/main/src/data/maps.json"
 SVG_NS = "http://www.w3.org/2000/svg"
 
+# The Lab: tarkov.dev shows it as map tiles and lists no SVG for it, but the SVG project has Labs.svg (3 floors, first floor shown).
+# The position of that drawing in game coordinates (svgBounds) was measured by laying its first floor over tarkov.dev's calibrated
+# tile map (outlines overlap 70 %, checked on screenshots with the real spawns and extracts). The calibration only fits this exact
+# drawing, so the file is pinned to a commit. When tarkov.dev lists an svgPath of its own for a map, that one is used instead.
+SUPPLEMENTAL_SVGS = {
+    "the-lab": {
+        "svgPath": "https://raw.githubusercontent.com/the-hideout/tarkov-dev-svg-maps/61cf07588af345b2606ff7ee0895bfcb2308be72/Labs.svg",
+        "svgLayer": "First_Level",
+        "svgBounds": [[-279.91, -438.17], [-94.43, -210.28]],
+    },
+}
+
 ATTRIBUTION = """Map images and map metadata
 ================================
 
@@ -24,6 +36,8 @@ https://creativecommons.org/licenses/by-nc-sa/4.0/
 
 This means: use and sharing only non-commercially, with this attribution, and adaptations under
 the same license. The files were modified: floors other than the ground level are hidden with CSS.
+The Lab (Labs.svg, first floor) was placed on the game coordinates by this project: its position in maps.json
+(svgBounds) is our own measurement, shared under the same license.
 
 Bounds, transform and rotation in maps.json come from https://github.com/the-hideout/tarkov-dev (MIT license).
 Game data: https://tarkov.dev. Escape from Tarkov is a trademark of Battlestate Games.
@@ -61,6 +75,8 @@ def update(dest_dir, progress=print):
         for variant in entry["maps"]:
             if variant.get("projection") != "interactive":
                 continue
+            if not variant.get("svgPath") and entry["normalizedName"] in SUPPLEMENTAL_SVGS:
+                variant = {**variant, **SUPPLEMENTAL_SVGS[entry["normalizedName"]]}
             info = {key: variant.get(key) for key in ("bounds", "svgBounds", "transform", "coordinateRotation", "svgLayer")}
             info.update(svg=None, viewBox=None)
             if variant.get("svgPath"):

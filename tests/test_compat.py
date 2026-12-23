@@ -13,7 +13,7 @@ class OldestSupportedPython(unittest.TestCase):
     def test_all_sources_parse_with_the_grammar_of_the_oldest_python(self):
         checked = 0
         for folder, _, files in os.walk(ROOT):
-            if any(part in folder for part in (".git", "__pycache__", os.sep + "python", os.sep + "export")):
+            if any(part in folder for part in (".git", "__pycache__", ".venv", os.sep + "python", os.sep + "export")):  # .venv: third-party packages
                 continue
             for name in files:
                 if name.endswith(".py"):

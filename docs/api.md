@@ -132,8 +132,18 @@ between the corners of `svgBounds` (else `bounds`). `bounds` entries are `[x, z]
 `u = (px - px_min) / width`, `v = (py - py_min) / height`. Only the ground layer is shown (`svgLayer`), all other
 top-level groups are hidden.
 
-**Maps without an image:** For The Lab, The Labyrinth and Icebreaker `maps.json` has bounds and transform but no SVG.
-There the planner shows a coordinate grid instead of the image, markers and route still work.
+**Maps without an image:** For The Labyrinth and Icebreaker `maps.json` has bounds and transform but no SVG (tarkov.dev shows
+them as tile pictures of unclear license). There the planner shows a coordinate grid instead of the image, markers and route
+still work.
+
+**The Lab (added in v1.4.0):** tarkov.dev lists no SVG for it either (tiles again), but the SVG repo has `Labs.svg` with three
+floors (`Technical_Level`, `First_Level`, `Second_Level`, viewBox 720 x 586). Its position in game coordinates is not published,
+so `svgBounds` was measured: the first floor was laid over tarkov.dev's calibrated first-floor tiles (zoom 3,
+`assets.tarkov.dev/maps/labs_v4/1st/{z}/{x}/{y}.png`) by a shift and scale search on the outlines (70 % overlap, a separate x/y
+scale only gave 71.6 %), then checked with the real spawns and extracts on screenshots. Result
+`svgBounds = [[-279.91, -438.17], [-94.43, -210.28]]` with the transform and rotation 270 of the tile map. It is stored in
+`SUPPLEMENTAL_SVGS` in `app/mapassets.py`, with the file pinned to a commit of the SVG repo. A drawing that is edited later would
+need a new measurement. Wiki pictures of the maps were not used: they carry no license information and no calibration.
 
 **Spawn areas:** The `zoneName` values of the spawns are GUIDs. The planner therefore groups the player spawns in a 3x3
 grid over the map image ("Top left", "Center", ...).

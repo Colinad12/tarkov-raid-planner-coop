@@ -3,6 +3,17 @@
 All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-23
+
+### Added
+- **The Lab has a map picture** (first floor) instead of the coordinate grid. The drawing `Labs.svg` of the SVG map project
+  (CC BY-NC-SA 4.0 like the other maps) is placed on the game coordinates with a measured position, see `docs/api.md`.
+  Objectives on the other floors appear at their position on this plan. Click **Update data** once if the picture is missing.
+- A map that tarkov.dev later lists with an SVG of its own uses that one instead of ours.
+
+### Notes
+- Labyrinth and Icebreaker still show the grid: there is no free drawing for them. The Tarkov wiki pictures were not used,
+  they have no license information and no calibration.
 ## [1.3.1] - 2026-12-23
 
 ### Fixed

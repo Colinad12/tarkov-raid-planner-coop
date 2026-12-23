@@ -149,8 +149,9 @@ Rooms are deleted after 24 hours without activity. After a restart of the planne
   try again in a few minutes, your existing data is kept. If your *browser* shows a 502 page instead of the planner, a VPN,
   proxy or antivirus is intercepting the connection to `127.0.0.1`: switch it off or add `127.0.0.1` and `localhost`
   to its exceptions. If the black window printed a line starting with `Error while handling`, send that line along.
-- **Map picture missing:** click **Update data** once (needs internet). The Lab, Labyrinth and Icebreaker have no
-  picture on tarkov.dev and show a coordinate grid instead.
+- **Map picture missing:** click **Update data** once (needs internet). Labyrinth and Icebreaker have no free
+  picture and show a coordinate grid instead. The Lab shows its first floor: objectives on the other floors appear at their
+  position on this plan.
 - **Quests look wrong after a patch:** click **Update data**. Brand-new quests can be missing from the data for a few days.
 
 ## Files

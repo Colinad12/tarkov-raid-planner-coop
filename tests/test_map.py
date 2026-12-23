@@ -135,6 +135,70 @@ class MapAssets(unittest.TestCase):
         _, view_box = mapassets.process_svg('<svg xmlns="http://www.w3.org/2000/svg"><g id="x"/></svg>', "x")
         self.assertIsNone(view_box)
 
+    def _update_with(self, entries):
+        """Runs mapassets.update against fake downloads; returns the written metadata and the files that were fetched."""
+        import json
+        import tempfile
+        from unittest import mock
+        fetched = []
+
+        def fake_get(url):
+            fetched.append(url)
+            if url == mapassets.MAPS_JSON_URL:
+                return json.dumps(entries).encode()
+            return SVG.encode()
+
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(mapassets, "_get", fake_get):
+            result = mapassets.update(folder, progress=lambda _: None)
+            names = sorted(os.listdir(folder))
+        return result, fetched, names
+
+    def test_the_lab_gets_the_svg_that_tarkov_dev_does_not_list(self):
+        lab = {"normalizedName": "the-lab", "maps": [
+            {"key": "the-lab", "projection": "interactive", "transform": [0.575, 281.2, 0.575, 193.7],
+             "coordinateRotation": 270, "bounds": [[-80, -477], [-287, -193]]}]}
+        result, fetched, names = self._update_with([lab])
+        info = result["the-lab"]
+        self.assertEqual(info["svg"], "the-lab.svg")
+        self.assertEqual(info["svgBounds"], mapassets.SUPPLEMENTAL_SVGS["the-lab"]["svgBounds"])
+        self.assertEqual((info["transform"], info["coordinateRotation"]), ([0.575, 281.2, 0.575, 193.7], 270))  # from tarkov.dev
+        self.assertIn(mapassets.SUPPLEMENTAL_SVGS["the-lab"]["svgPath"], fetched)
+        self.assertIn("the-lab.svg", names)
+
+    def test_the_supplemental_svg_is_pinned_and_belongs_to_the_svg_project(self):
+        for name, extra in mapassets.SUPPLEMENTAL_SVGS.items():
+            self.assertRegex(extra["svgPath"], r"^https://raw\.githubusercontent\.com/the-hideout/tarkov-dev-svg-maps/[0-9a-f]{40}/[\w.-]+\.svg$", name)
+
+    def test_the_image_in_the_game_coordinates_has_the_aspect_of_the_drawing(self):
+        # Labs.svg is 720 x 586. A wrong svgBounds would stretch the map and move every marker.
+        lab = mapassets.SUPPLEMENTAL_SVGS["the-lab"]
+        mapgeo = geo.MapGeo({"transform": [0.575, 281.2, 0.575, 193.7], "coordinateRotation": 270,
+                             "bounds": [[-80, -477], [-287, -193]], "svgBounds": lab["svgBounds"]})
+        self.assertAlmostEqual(mapgeo.aspect, 720 / 586, places=2)
+
+    def test_a_map_that_tarkov_dev_has_an_svg_for_keeps_its_own(self):
+        lab = {"normalizedName": "the-lab", "maps": [
+            {"key": "the-lab", "projection": "interactive", "bounds": [[0, 0], [1, 1]], "transform": [1, 0, 1, 0],
+             "svgPath": "https://assets.tarkov.dev/maps/svg/TheirLabs.svg", "svgLayer": "Ground_Level", "svgBounds": [[5, 5], [6, 6]]}]}
+        result, fetched, _ = self._update_with([lab])
+        self.assertEqual(result["the-lab"]["svgBounds"], [[5, 5], [6, 6]])
+        self.assertIn("https://assets.tarkov.dev/maps/svg/TheirLabs.svg", fetched)
+        self.assertNotIn(mapassets.SUPPLEMENTAL_SVGS["the-lab"]["svgPath"], fetched)
+
+    def test_the_shipped_maps_include_the_lab(self):
+        folder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "maps")
+        shipped = mapassets.load(folder)
+        self.assertEqual(shipped["the-lab"]["svgBounds"], mapassets.SUPPLEMENTAL_SVGS["the-lab"]["svgBounds"])
+        self.assertTrue(os.path.isfile(os.path.join(folder, shipped["the-lab"]["svg"])))
+        self.assertIsNone(shipped["the-labyrinth"]["svg"])  # no free drawing exists yet: coordinate grid
+
+    def test_maps_without_any_svg_stay_without(self):
+        labyrinth = {"normalizedName": "the-labyrinth", "maps": [
+            {"key": "the-labyrinth", "projection": "interactive", "bounds": [[0, 0], [1, 1]], "transform": [1, 0, 1, 0]}]}
+        result, _, names = self._update_with([labyrinth])
+        self.assertIsNone(result["the-labyrinth"]["svg"])
+        self.assertNotIn("the-labyrinth.svg", names)
+
     def test_load_without_files_is_empty(self):
         self.assertEqual(mapassets.load(os.path.join(os.path.dirname(__file__), "does-not-exist")), {})
 

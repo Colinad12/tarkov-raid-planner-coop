@@ -8,6 +8,8 @@ https://creativecommons.org/licenses/by-nc-sa/4.0/
 
 This means: use and sharing only non-commercially, with this attribution, and adaptations under
 the same license. The files were modified: floors other than the ground level are hidden with CSS.
+The Lab (Labs.svg, first floor) was placed on the game coordinates by this project: its position in maps.json
+(svgBounds) is our own measurement, shared under the same license.
 
 Bounds, transform and rotation in maps.json come from https://github.com/the-hideout/tarkov-dev (MIT license).
 Game data: https://tarkov.dev. Escape from Tarkov is a trademark of Battlestate Games.
