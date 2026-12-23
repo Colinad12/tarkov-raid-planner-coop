@@ -43,7 +43,7 @@ try {
     # Only the newest release stays.
     $removed = @()
     if (-not $KeepOld) {
-        foreach ($old in Get-ChildItem $OutDir -Filter "$name-*.zip" | Where-Object { $_.FullName -ne (Get-Item $out).FullName }) {
+        foreach ($old in Get-ChildItem $OutDir -Filter "$name-*.zip" | Where-Object { $_.FullName -ne (Get-Item $out).FullName -and $_.Name -match ("^" + [regex]::Escape($name) + "-(v\d|[0-9a-f]{7,}\.zip)") }) {  # not "<name>-other-project-..."
             Remove-Item $old.FullName -Force
             $removed += $old.Name
         }
