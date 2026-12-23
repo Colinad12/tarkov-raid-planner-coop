@@ -124,7 +124,7 @@ def make_handler(planner):
                 planner.set_hideout_level(body.get("station"), body.get("level"))
                 return self._send(200, planner.hideout_view())
             if path == "/api/hideout/plan":
-                result = planner.hideout_plan(body.get("targets"))
+                result = planner.hideout_plan(body.get("targets"), body.get("next"))
                 return self._send(200, result) if result is not None else self._send(404, {"error": "Hideout data missing"})
             if path == "/api/coop/config":
                 return self._send(200, planner.set_coop(body.get("url"), body.get("name")))

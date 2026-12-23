@@ -183,6 +183,11 @@ body.on-hideout .col-quests, body.on-hideout .col-result { display: none; }
 .station .hlevel { min-width: 3em; text-align: center; font-variant-numeric: tabular-nums; }
 .station select { width: auto; }
 .station.planned { border-color: var(--accent); }
+.station.blocked { opacity: .8; }
+ul.need-list { list-style: none; padding: 0; margin: 4px 0; }
+.need-list li { padding: 2px 0; }
+.station label.check { display: block; margin: 6px 0 0; }
+.station label.check input { width: auto; }
 .prereq.ok { color: var(--accent-2); }
 .prereq.bad { color: var(--warn); }
 button.on { border-color: var(--accent-2); color: var(--accent-2); }

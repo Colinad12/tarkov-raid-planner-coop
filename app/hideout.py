@@ -51,7 +51,7 @@ def view(catalog, saved):
     for station_id, station in catalog.hideout.items():
         level = have[station_id]
         nxt = _level(station, level + 1)
-        row = {"id": station_id, "name": station["name"], "level": level, "max": top(station), "next": None}
+        row = {"id": station_id, "name": station["name"], "level": level, "max": top(station), "next": None, "blocked": False}
         if nxt:
             row["next"] = {
                 "level": nxt["level"], "time": nxt["time"],
@@ -61,9 +61,21 @@ def view(catalog, saved):
                 "traders": [{"name": _trader_name(catalog, r["trader"]), "level": r["level"]} for r in nxt["traders"]],
                 "skills": [{"name": _skill_name(r["skill"]), "level": r["level"]} for r in nxt["skills"]],
             }
+            row["blocked"] = any(not r["met"] for r in row["next"]["stations"])  # another station has to be built first
         rows.append(row)
     rows.sort(key=lambda r: r["name"].lower())
     return {"available": True, "stations": rows}
+
+
+def plan_next(catalog, saved, station_ids):
+    """What the NEXT level of each of these stations needs (the planner assumes everything is built up to the maximum, one
+    level after the other). Unknown stations and stations that are already at the top are ignored."""
+    have = current(catalog.hideout, saved)
+    targets = {}
+    for station_id in station_ids if isinstance(station_ids, list) else []:
+        if isinstance(station_id, str) and station_id in have and have[station_id] < top(catalog.hideout[station_id]):
+            targets[station_id] = have[station_id] + 1
+    return plan(catalog, saved, targets)
 
 
 def plan(catalog, saved, targets):

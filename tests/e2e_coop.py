@@ -296,16 +296,26 @@ async def main():
         await B.ev("loadMap('customs').then(() => 1)")
         check("B keeps its local selection logic after leaving", await B.ev("app.view.map.key === 'customs'"))
 
-        # --- hideout upgrades (personal, not part of the room)
+        # --- hideout upgrades (personal, not part of the room): only the next level of each station
         await B.ev("document.getElementById('btn-hideout').click()")
         check("hideout page opens with all stations", await B.wait("document.body.classList.contains('on-hideout') && document.querySelectorAll('#hideout-page .station').length >= 20"))
-        generator = "[...document.querySelectorAll('#hideout-page .station')].find((c) => c.querySelector('.name').textContent === 'Generator')"
-        await B.ev(generator + ".querySelectorAll('button')[1].click()")  # the + button
-        check("+ raises the level of a station", await B.wait(generator + ".querySelector('.hlevel').textContent === '1/3'"))
-        await B.ev("(() => { const s = " + generator + ".querySelector('select'); s.value = '3'; s.dispatchEvent(new Event('change')); })()")
-        check("the plan sums up the chosen upgrade", await B.wait("document.getElementById('hideout-page').innerText.includes('Generator: level 1 → 3')"),
-              await B.ev("document.getElementById('hideout-page').innerText.slice(0, 300)"))
-        check("items are listed", await B.ev("document.querySelector('#hideout-page ul.pack') !== null"))
+        by_name = "[...document.querySelectorAll('#hideout-page .station')].find((c) => c.querySelector('.name').textContent === "
+        generator = by_name + "'Generator')"
+        check("a station shows only its next level, nothing about higher ones",
+              await B.ev(generator + ".innerText.includes('Next: level 1')") and not await B.ev(generator + ".innerText.includes('level 3')"),
+              await B.ev(generator + ".innerText"))
+        check("there is no 'plan up to level' choice any more", await B.ev("document.querySelector('#hideout-page select') === null"))
+        await B.ev(generator + ".querySelectorAll('button')[1].click()")  # "Level 1 built"
+        check("'Level 1 built' raises the level and moves on to level 2",
+              await B.wait(generator + ".querySelector('.hlevel').textContent === '1/3' && " + generator + ".innerText.includes('Next: level 2')"),
+              await B.ev(generator + ".innerText"))
+        pick = await B.ev("api('/api/hideout').then((v) => v.stations.find((s) => s.next && s.next.items.some((i) => i.fir)).name)")
+        station = by_name + json.dumps(pick) + ")"
+        await B.ev(station + ".querySelector('input[type=checkbox]').click()")  # "Collect the items for this level"
+        check("collecting a station sums its next level on the right",
+              await B.wait("document.getElementById('hideout-page').innerText.includes(" + json.dumps(pick + ": level") + ")"),
+              await B.ev("document.getElementById('hideout-page').innerText.slice(0, 400)"))
+        check("found-in-raid items are listed", await B.ev("document.querySelector('#hideout-page .card ul.need-list .fir') !== null"))
         import base64
         shot = await B.cmd("Page.captureScreenshot", format="png")
         open(os.path.join(SCRATCH, "hideout-b.png"), "wb").write(base64.b64decode(shot["data"]))
@@ -313,7 +323,20 @@ async def main():
         await B.ev("document.querySelector('#maps button[data-key=\"customs\"]').click()")
         check("choosing a map leaves the hideout page", await B.wait("!document.body.classList.contains('on-hideout') && app.page === 'map'"))
         await B.wait("app.route && app.route.spawn_areas", 20)
+        check("the raid plan lists the hideout items to find", await B.wait("document.getElementById('result').innerText.includes('Hideout upgrades: find in raid')", 20))
 
+        # --- route mode: the hideout items are in a fold that is closed by default
+        await B.ev("startRoute().then(() => 1)")
+        check("route mode is open", await B.wait("app.mode === 'route' && !document.getElementById('routemode').hidden"))
+        fold = "[...document.querySelectorAll('#routemode details')].find((d) => d.querySelector('summary').textContent.includes('Hideout: find in raid'))"
+        check("route mode has a hideout fold, closed by default", await B.ev("!!(" + fold + ") && " + fold + ".open === false"))
+        await B.ev(fold + ".querySelector('summary').click()")
+        check("the fold opens on a click and shows the items", await B.wait(fold + ".open === true && " + fold + ".querySelectorAll('li').length > 0"))
+        await B.ev("stopRoute()")
+        await B.ev("document.getElementById('btn-hideout').click()")
+        await B.ev(station + ".querySelector('input[type=checkbox]').click()")  # untick again, the restart check below needs a clean slate
+        await B.ev("document.querySelector('#maps button[data-key=\"customs\"]').click()")
+        await B.wait("app.page === 'map' && app.route && app.route.spawn_areas", 20)
         # --- spawn and extract only last for one run of the planner
         spawn_key = await B.ev("app.route.spawn_areas[0].key")
         extract_id = await B.ev("app.route.extracts[0].id")
@@ -329,7 +352,7 @@ async def main():
               await B.ev("app.spawn + ' ' + app.extract"))
 
         check("hideout level is kept after a restart, the plan is not",
-              await B.wait("app.state && Object.keys(app.hideoutTargets).length === 0")
+              await B.wait("app.state && app.hideoutTracked.length === 0")
               and await B.ev("api('/api/hideout').then((v) => v.stations.find((s) => s.name === 'Generator').level)") == 1)
 
         # --- expired / unknown room

@@ -203,11 +203,16 @@ class Planner:
             profile.set_hideout_level(data, station_id, level)
             profile.save(self.profile_path, data)
 
-    def hideout_plan(self, targets):
+    def hideout_plan(self, targets=None, next_ids=None):
+        """Sums the items of the planned upgrades. `next_ids` = the next level of these stations (what the interface uses),
+        `targets` = {station: level to reach} for any number of levels."""
         catalog = self.catalog()
         if catalog is None or not catalog.hideout:
             return None
-        return hideout.plan(catalog, profile.load(self.profile_path)["hideout"], targets if isinstance(targets, dict) else {})
+        saved = profile.load(self.profile_path)["hideout"]
+        if next_ids is not None:
+            return hideout.plan_next(catalog, saved, next_ids)
+        return hideout.plan(catalog, saved, targets if isinstance(targets, dict) else {})
 
     # --- Co-op ------------------------------------------------------------------------------------------------
 

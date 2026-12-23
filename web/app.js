@@ -53,7 +53,7 @@ const HIDDEN_LABELS = {
 const app = {
   loadSeq: 0, // counts loadMap calls: a late answer of an older call must not overwrite a newer map
   page: "map", // "map" = quests and plan, "hideout" = hideout upgrades
-  hideoutTargets: {}, // station id -> level the player wants to reach, only for this run of the planner
+  hideoutTracked: [], // stations whose next level the player is collecting items for (only for this run of the planner)
   hideoutPlan: null, // summed needs of those targets (also shown in the raid plan as "find in raid")
   search: "", state: null, maps: [], mapKey: null, view: null, selected: new Set(), plan: null, openPreds: new Set(), busy: false,
   route: null, order: null, spawn: null, extract: null, zoom: { z: 1, x: 0, y: 0 },
@@ -80,7 +80,7 @@ async function init() {
   $("btn-hideout").addEventListener("click", openHideout);
   await refreshState();
   if (!app.state.configured) openSetup(true);
-  app.hideoutTargets = loadHideoutTargets();
+  app.hideoutTracked = loadHideoutTracked();
   await loadHideoutPlan();
   await loadMaps();
   const wanted = (location.hash.match(/^#map=([\w-]+)$/) || [])[1] || store.get("lastMap", null);
@@ -467,20 +467,21 @@ function renderPlan() {
 }
 
 // --- Hideout upgrades ---------------------------------------------------------------------------------------
-// The logs do not know the hideout levels, so the player enters the current level of each station. The server sums the
-// items of the upgrades the player plans (targets), split into "find in raid" and everything else. Personal: not shared.
+// The goal is everything on max, one level after the other, so each station only shows its NEXT level. The logs do not know
+// the hideout levels: the player confirms every finished level with "Level N built". "Collect" marks the stations the player is
+// gathering items for right now; the server sums the next level of exactly those. Personal, never shared in co-op.
 
-function loadHideoutTargets() { // like the ticked stops: only for the current run of the planner
-  const saved = store.get("hideout:targets", {});
-  return saved.session === app.state.session && saved.targets ? saved.targets : {};
+function loadHideoutTracked() { // only for the current run of the planner, like the ticked stops
+  const saved = store.get("hideout:tracked", {});
+  return saved.session === app.state.session && Array.isArray(saved.ids) ? saved.ids : [];
 }
 
-function saveHideoutTargets() { store.set("hideout:targets", { session: app.state.session, targets: app.hideoutTargets }); }
+function saveHideoutTracked() { store.set("hideout:tracked", { session: app.state.session, ids: app.hideoutTracked }); }
 
 async function loadHideoutPlan() {
   app.hideoutPlan = null;
-  if (!app.state.has_hideout || !Object.keys(app.hideoutTargets).length) return;
-  try { app.hideoutPlan = await api("/api/hideout/plan", { targets: app.hideoutTargets }); } catch { /* data missing: no card */ }
+  if (!app.state.has_hideout || !app.hideoutTracked.length) return;
+  try { app.hideoutPlan = await api("/api/hideout/plan", { next: app.hideoutTracked }); } catch { /* data missing: nothing to show */ }
 }
 
 async function openHideout() {
@@ -503,51 +504,57 @@ function duration(seconds) {
   return hours >= 1 ? `${hours} h` : `${Math.max(1, Math.round(seconds / 60))} min`;
 }
 
-async function setStationLevel(id, level) {
+async function setStationLevel(id, level, built) {
+  if (built) { // the collected level is done, so the station is no longer on the collect list
+    app.hideoutTracked = app.hideoutTracked.filter((x) => x !== id);
+    saveHideoutTracked();
+  }
   await api("/api/hideout/level", { station: id, level });
   await renderHideout();
 }
 
+function itemLines(rows) {
+  return rows.map((r) => h("li", {}, h("span", { class: "count" }, r.count + "× "), r.name, r.fir ? h("span", { class: "fir" }, "FiR") : null));
+}
+
 function stationCard(s) {
-  const target = app.hideoutTargets[s.id] || 0;
   const next = s.next;
-  const options = [h("option", { value: "0" }, "not planned")];
-  for (let level = s.level + 1; level <= s.max; level++) options.push(h("option", { value: String(level), selected: target === level }, `up to level ${level}`));
+  const tracked = app.hideoutTracked.includes(s.id);
   const head = h("div", { class: "station-head" },
     h("span", { class: "name" }, s.name),
-    h("button", { class: "small", "aria-label": "Lower level of " + s.name, disabled: s.level === 0, onclick: () => setStationLevel(s.id, s.level - 1) }, "−"),
     h("span", { class: "hlevel", title: "Current level / highest level" }, `${s.level}/${s.max}`),
-    h("button", { class: "small", "aria-label": "Raise level of " + s.name, disabled: s.level === s.max, onclick: () => setStationLevel(s.id, s.level + 1) }, "+"),
-    next ? h("select", { "aria-label": "Plan " + s.name, onchange: async (e) => {
-      const level = Number(e.target.value);
-      if (level) app.hideoutTargets[s.id] = level; else delete app.hideoutTargets[s.id];
-      saveHideoutTargets();
-      await renderHideout();
-    } }, options) : h("span", { class: "muted small" }, "finished"));
+    h("button", { class: "small", "aria-label": "Lower level of " + s.name, title: "Set the level one lower", disabled: s.level === 0,
+      onclick: () => setStationLevel(s.id, s.level - 1, false) }, "−"),
+    next ? h("button", { class: "small primary", title: "Click when this level is built in your hideout",
+      onclick: () => setStationLevel(s.id, s.level + 1, true) }, `Level ${next.level} built ✓`) : h("span", { class: "muted small" }, "max"));
   if (!next) return h("div", { class: "station" }, head);
-  const detail = [
-    h("ul", {}, next.items.map((i) => h("li", {}, h("span", { class: "count" }, i.count + "× "), i.name, i.fir ? h("span", { class: "fir" }, "FiR") : null))),
-    ...next.stations.map((r) => h("div", { class: "prereq " + (r.met ? "ok" : "bad"), title: r.met ? "built" : "build this first" }, `${r.met ? "✓" : "✗"} ${r.name} level ${r.level}`)),
-    ...next.traders.map((r) => h("div", { class: "muted small" }, `Trader ${r.name} level ${r.level} (not checked)`)),
-    ...next.skills.map((r) => h("div", { class: "muted small" }, `Skill ${r.name} level ${r.level} (not checked)`)),
-  ];
-  return h("div", { class: "station" + (target ? " planned" : "") }, head,
-    folding("hid:" + s.id, h("summary", { class: "muted small" }, `Level ${next.level}: ${next.items.length} item types · ${duration(next.time)}`), ...detail));
+  return h("div", { class: "station" + (s.blocked ? " blocked" : "") + (tracked ? " planned" : "") }, head,
+    h("div", { class: "muted small" }, `Next: level ${next.level} · build time ${duration(next.time)}`),
+    next.items.length ? h("ul", { class: "need-list" }, itemLines(next.items)) : h("p", { class: "muted small" }, "No items needed."),
+    next.stations.map((r) => h("div", { class: "prereq " + (r.met ? "ok" : "bad"), title: r.met ? "built" : "build this first" },
+      `${r.met ? "✓" : "✗"} ${r.name} level ${r.level}`)),
+    next.traders.map((r) => h("div", { class: "muted small" }, `Trader ${r.name} level ${r.level} (not checked)`)),
+    next.skills.map((r) => h("div", { class: "muted small" }, `Skill ${r.name} level ${r.level} (not checked)`)),
+    h("label", { class: "check small" },
+      h("input", { type: "checkbox", checked: tracked, onchange: async (e) => {
+        app.hideoutTracked = app.hideoutTracked.filter((x) => x !== s.id);
+        if (e.target.checked) app.hideoutTracked.push(s.id);
+        saveHideoutTracked();
+        await renderHideout();
+      } }), " Collect the items for this level"));
 }
 
 function hideoutResult(plan) {
   if (!plan || !plan.upgrades.length) {
-    return [h("p", { class: "muted" }, "Choose \"up to level …\" on the stations you want to upgrade next. The items you need are summed up here.")];
+    return [h("p", { class: "muted" }, "Tick \"Collect the items for this level\" on the stations you are working on. What they need is summed up here.")];
   }
-  const itemList = (rows) => h("ul", { class: "pack" }, rows.map((r) => h("li", {}, h("span", { class: "count" }, r.count + "× "), r.name, r.fir ? h("span", { class: "fir" }, "FiR") : null)));
-  const cards = [h("div", { class: "card" }, h("h3", {}, "Upgrades"),
-    h("ul", {}, plan.upgrades.map((u) => h("li", {}, `${u.name}: level ${u.from} → ${u.to} (${duration(u.time)})`))),
-    h("p", { class: "muted small" }, `Build time in total: ${duration(plan.time)}`))];
-  if (plan.find.length) cards.push(h("div", { class: "card" }, h("h3", {}, "Find in raid"), itemList(plan.find)));
-  if (plan.other.length) cards.push(h("div", { class: "card" }, h("h3", {}, "Buy, barter or any origin"), itemList(plan.other)));
+  const cards = [h("div", { class: "card" }, h("h3", {}, "Collecting for"),
+    h("ul", {}, plan.upgrades.map((u) => h("li", {}, `${u.name}: level ${u.to} (${duration(u.time)})`))))];
+  if (plan.find.length) cards.push(h("div", { class: "card" }, h("h3", {}, "Find in raid"), h("ul", { class: "need-list" }, itemLines(plan.find))));
+  if (plan.other.length) cards.push(h("div", { class: "card" }, h("h3", {}, "Buy, barter or any origin"), h("ul", { class: "need-list" }, itemLines(plan.other))));
   const before = [
     ...plan.stations.map((r) => h("li", { class: r.status === "plan" ? "prereq ok" : "prereq bad" },
-      `${r.name} level ${r.level} for ${r.for.join(", ")} ` + (r.status === "plan" ? "(in this plan)" : "(not planned yet!)"))),
+      `${r.name} level ${r.level} for ${r.for.join(", ")} ` + (r.status === "plan" ? "(also on this list)" : "(build it first)"))),
     ...plan.traders.map((r) => h("li", { class: "muted" }, `Trader ${r.name} level ${r.level} for ${r.for.join(", ")} (not checked)`)),
     ...plan.skills.map((r) => h("li", { class: "muted" }, `Skill ${r.name} level ${r.level} for ${r.for.join(", ")} (not checked)`)),
   ];
@@ -570,18 +577,23 @@ async function renderHideout() {
     root.replaceChildren(h("p", { class: "error" }, error.message));
     return;
   }
-  for (const s of view.stations) { // a plan that is reached or out of range is dropped
-    if (app.hideoutTargets[s.id] && (app.hideoutTargets[s.id] <= s.level || app.hideoutTargets[s.id] > s.max)) delete app.hideoutTargets[s.id];
-  }
-  saveHideoutTargets();
+  const open = new Set(view.stations.filter((s) => s.next).map((s) => s.id));
+  app.hideoutTracked = app.hideoutTracked.filter((id) => open.has(id)); // a station at max has nothing left to collect
+  saveHideoutTracked();
   await loadHideoutPlan();
+  // one flat list: h() only flattens one level, a nested list would be printed as text
+  const group = (title, rows) => rows.length ? [h("div", { class: "need-title" }, `${title} (${rows.length})`), ...rows.map((s) => stationCard(s))] : [];
   root.replaceChildren(h("div", { class: "hideout-grid" },
     h("div", {},
       h("h2", {}, "Hideout upgrades"),
-      h("p", { class: "muted small" }, "Set the level each station has now (the game does not log it). Choose how far you want to build; the items are summed up on the right."),
-      view.stations.map(stationCard)),
-    h("div", {}, h("h2", {}, "What you need"), hideoutResult(app.hideoutPlan))));
+      h("p", { class: "muted small" }, "The planner assumes you want everything on max and shows the next level of each station. "
+        + "The game does not log your hideout, so click \"Level N built\" when you have built it."),
+      group("Ready to build", view.stations.filter((s) => s.next && !s.blocked)),
+      group("Waiting for another station", view.stations.filter((s) => s.next && s.blocked)),
+      group("At max level", view.stations.filter((s) => !s.next))),
+    h("div", {}, h("h2", {}, "Collecting"), hideoutResult(app.hideoutPlan))));
   if (app.plan) renderPlan(); // the raid plan lists the "find in raid" items too
+  if (app.mode === "route" && app.route) renderRoute();
 }
 
 // --- Map & route --------------------------------------------------------------------------------------------
@@ -793,6 +805,16 @@ function stopRoute() {
 // (map, "Spot 1" ...) as a visual help; a click on an image shows it large.
 const wikiCache = new Map(); // quest id -> answer of /api/wiki (or {error})
 
+// Route mode: the found-in-raid items of the hideout upgrades the player collects for. Folded by default, so it takes no space.
+function hideoutPanel() {
+  const plan = app.hideoutPlan;
+  if (!plan || !plan.find.length) return null;
+  return h("div", { class: "rm-quests" },
+    folding("rm:hideout", h("summary", { class: "need-title" }, `Hideout: find in raid (${plan.find.length})`),
+      h("ul", { class: "need-list" }, itemLines(plan.find)),
+      h("p", { class: "muted small" }, "For: " + plan.upgrades.map((u) => `${u.name} level ${u.to}`).join(", "))));
+}
+
 function questsPanel() {
   if (!app.plan || !app.plan.quests.length) return null;
   const entries = app.plan.quests.map((q) => {
@@ -868,6 +890,7 @@ function renderRouteMode() {
       r.stops.length ? p.list : h("p", { class: "muted small" }, "None of the selected goals has a position on this map."),
       p.hasUnplaced ? h("div", { class: "need-title" }, "No fixed location (not in the route)") : null,
       p.hasUnplaced ? p.unplaced : null,
+      hideoutPanel(),
       questsPanel()));
   const top = document.querySelector(".topbar").offsetHeight;
   root.style.setProperty("--top", top + "px");

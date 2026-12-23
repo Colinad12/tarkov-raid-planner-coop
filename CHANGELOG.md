@@ -3,6 +3,17 @@
 All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-23
+
+### Changed
+- **Hideout shows only the next level.** The planner assumes everything goes to max, one level after the other. Every station
+  lists the items of its next level; "Level N built ✓" confirms it and moves on. The "up to level" choice is gone.
+- Stations are grouped: ready to build, waiting for another station, at max level.
+- "Collect the items for this level" marks the stations you are gathering for; the right side sums exactly those.
+
+### Added
+- Route mode: the found-in-raid items of the hideout upgrades you collect for are in a fold ("Hideout: find in raid"), closed by
+  default so it takes no space.
 ## [1.2.0] - 2026-12-23
 
 ### Added

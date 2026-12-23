@@ -104,6 +104,28 @@ class LogicTests(unittest.TestCase):
         wb = next(s for s in hideout.view(self.cat, {})["stations"] if s["id"] == "wb")
         self.assertEqual(wb["next"]["stations"][0]["met"], False)
 
+    def test_a_station_is_blocked_while_another_one_must_be_built_first(self):
+        by_id = lambda saved: {s["id"]: s for s in hideout.view(self.cat, saved)["stations"]}  # noqa: E731
+        self.assertEqual((by_id({})["wb"]["blocked"], by_id({})["gen"]["blocked"]), (True, False))
+        self.assertFalse(by_id({"gen": 1})["wb"]["blocked"])
+        self.assertFalse(by_id({"gen": 2})["gen"]["blocked"])  # finished: nothing to wait for
+
+    def test_next_plan_only_looks_one_level_ahead(self):
+        plan = hideout.plan_next(self.cat, {}, ["gen"])
+        self.assertEqual(plan["upgrades"], [{"id": "gen", "name": "Generator", "from": 0, "to": 1, "time": 100}])
+        self.assertEqual([(r["name"], r["count"]) for r in plan["find"]], [("Bolts", 2)])
+        self.assertEqual([(r["name"], r["count"]) for r in plan["other"]], [("Roubles", 1000)])  # nothing of level 2
+        later = hideout.plan_next(self.cat, {"gen": 1}, ["gen"])
+        self.assertEqual((later["upgrades"][0]["from"], later["upgrades"][0]["to"]), (1, 2))
+
+    def test_next_plan_adds_up_several_stations_and_skips_finished_or_unknown_ones(self):
+        plan = hideout.plan_next(self.cat, {"gen": 2}, ["gen", "wb", "nope", 5, None])
+        self.assertEqual([u["id"] for u in plan["upgrades"]], ["wb"])  # the generator is at its maximum
+        both = hideout.plan_next(self.cat, {}, ["gen", "wb"])
+        self.assertEqual([(r["name"], r["count"]) for r in both["find"]], [("Bolts", 6)])
+        self.assertEqual(both["stations"][0]["status"], "plan")  # the workbench waits for the generator, which is in the list
+        self.assertEqual(hideout.plan_next(self.cat, {}, "gen")["upgrades"], [])  # not a list
+
     def test_finished_station_has_no_next_level_and_rows_are_sorted_by_name(self):
         view = hideout.view(self.cat, {"gen": 2})
         self.assertEqual([s["name"] for s in view["stations"]], ["Generator", "Workbench"])
@@ -210,6 +232,8 @@ class HideoutServiceTests(HideoutServiceBase):
         plan = self.planner.hideout_plan({"gen": 2})
         self.assertEqual(plan["upgrades"][0]["from"], 1)
         self.assertEqual(self.planner.hideout_plan("garbage")["upgrades"], [])
+        nxt = self.planner.hideout_plan(next_ids=["gen"])
+        self.assertEqual((nxt["upgrades"][0]["from"], nxt["upgrades"][0]["to"]), (1, 2))
 
 
 class WithoutHideoutDataTests(Base):
@@ -248,6 +272,11 @@ class HideoutServerTests(HideoutServiceBase):
         self.assertEqual(status, 200)
         self.assertEqual(plan["upgrades"][0]["name"], "Workbench")
         self.assertEqual(plan["stations"], [])  # the generator is built
+        status, plan = self.request("POST", "/api/hideout/plan", {"next": ["gen"]})
+        self.assertEqual((status, plan["upgrades"]), (200, []))  # the generator is at its maximum now
+        self.request("POST", "/api/hideout/level", {"station": "gen", "level": 0})
+        status, plan = self.request("POST", "/api/hideout/plan", {"next": ["gen"]})
+        self.assertEqual((status, plan["upgrades"][0]["to"]), (200, 1))
 
     def test_errors_and_csrf(self):
         self.assertEqual(self.request("POST", "/api/hideout/level", {"station": "gen", "level": 1}, csrf=False)[0], 403)
