@@ -25,7 +25,7 @@ def needs_for_task(catalog, task, group, anywhere=False):
     needs = {section: [] for section in SECTIONS}
     for needed in task.get("neededKeys", []):
         if catalog.group_of.get(needed.get("map")) == group:
-            needs["keys"].append(_need("key", needed["keys"], 1, task))
+            needs["keys"].append(_need("key", needed["keys"], 1, task, reusable=True))
     # anywhere: the quest was marked as "any location", so all objectives count regardless of the map.
     objectives = [o for o in task["objectives"] if anywhere or _on_group(catalog, o, group)]
     found_sets = {frozenset(o["items"]): None for o in task["objectives"] if o["type"] == "findItem" and o.get("items")}
@@ -33,12 +33,12 @@ def needs_for_task(catalog, task, group, anywhere=False):
         kind = objective["type"]
         count = objective.get("count") or 1
         for alternatives in objective.get("requiredKeys", []):
-            needs["keys"].append(_need("key", alternatives, 1, task, objective))
+            needs["keys"].append(_need("key", alternatives, 1, task, objective, reusable=True))
         if kind in _BRING_TYPES:
             alts = objective.get("items") or ([objective["questItem"]] if objective.get("questItem") else [])
             needs["bring"].append(_need("bring", alts, count, task, objective))
         elif kind == "mark" and objective.get("markerItem"):
-            needs["bring"].append(_need("bring", [objective["markerItem"]], 1, task, objective))
+            needs["bring"].append(_need("bring", [objective["markerItem"]], 1, task, objective, reusable=True))  # a marker is not used up
         elif kind == "giveItem":
             if objective.get("items") and frozenset(objective["items"]) in found_sets:
                 continue  # already covered by the matching "Find" objective
@@ -68,7 +68,7 @@ def map_access(catalog, group):
     for map_id, entry in catalog.maps.items():
         if catalog.group_of[map_id] == group and entry.get("accessKeys"):
             result["keys"].append({"kind": "key", "alts": sorted(entry["accessKeys"]), "count": 1, "fir": False,
-                                   "quest": None, "text": "Access to the map", "optional": False})
+                                   "quest": None, "text": "Access to the map", "optional": False, "reusable": True})
     return result
 
 
@@ -78,17 +78,19 @@ def _on_group(catalog, objective, group):
     return not groups or group in groups
 
 
-def _need(kind, alternatives, count, task, objective=None, fir=False):
+def _need(kind, alternatives, count, task, objective=None, fir=False, reusable=False):
+    """reusable: the item is not used up (a key, a marker), so one is enough for every objective and quest."""
     return {"kind": kind, "alts": sorted(alternatives) if alternatives else None, "count": count, "fir": fir,
             "quest": task["id"], "text": objective["description"] if objective else None,
-            "optional": bool(objective and objective.get("optional"))}
+            "optional": bool(objective and objective.get("optional")), "reusable": reusable}
 
 
 def packing_list(catalog, plan):
     """Combines the items of several quests. plan: {questId: needs}. Same set of alternatives = one row.
 
-    Bring and keys: count = maximum (the same marker serves several quests).
-    Find in raid: count = sum (every quest needs its own items).
+    Keys and markers (reusable, not used up): count = maximum, one serves every objective and quest.
+    Everything else is used up (items you plant, flares, items to find): count = sum over all objectives and quests,
+    e.g. three objectives "plant a WI-FI Camera" need three cameras.
     """
     rows = {}
     for quest_id, needs in plan.items():
@@ -99,7 +101,8 @@ def packing_list(catalog, plan):
                 key = (section, tuple(need["alts"]), need["fir"])
                 row = rows.setdefault(key, {"section": section, "alts": need["alts"], "fir": need["fir"],
                                             "count": 0, "quests": []})
-                row["count"] = row["count"] + need["count"] if section == "find" else max(row["count"], need["count"])
+                reusable = section == "keys" or need.get("reusable")
+                row["count"] = max(row["count"], need["count"]) if reusable else row["count"] + need["count"]
                 if quest_id not in row["quests"]:
                     row["quests"].append(quest_id)
     order = {"keys": 0, "bring": 1, "find": 2}

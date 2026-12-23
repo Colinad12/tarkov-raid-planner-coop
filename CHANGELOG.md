@@ -3,6 +3,12 @@
 All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] - 2026-12-23
+
+### Fixed
+- **Packing list counted too little.** Items you plant or use up were counted with the maximum of all objectives, so three
+  objectives "plant a WI-FI Camera" (The Walls Have Eyes) gave "1×". They now add up (3×), also across quests. Only things
+  that are not used up (keys, markers such as the MS2000) stay at one. The quest cards were already right.
 ## [1.3.0] - 2026-12-23
 
 ### Changed

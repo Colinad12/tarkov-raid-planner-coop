@@ -214,8 +214,34 @@ class Needs(unittest.TestCase):
         plan = {q: needs.needs_for_task(self.cat, self.cat.tasks[q], "customs") for q in ("q1", "q2")}
         rows = {(r["section"], tuple(r["alts"])): r for r in needs.packing_list(self.cat, plan)}
         self.assertEqual(rows[("find", ("i2", "i3"))]["count"], 4)  # sum: every quest needs its own items
-        self.assertEqual(rows[("bring", ("i1",))]["count"], 2)      # Maximum: derselbe Marker dient beiden
+        self.assertEqual(rows[("bring", ("i1",))]["count"], 3)      # sum: planted items are used up, 2 for q1 and 1 for q2
         self.assertEqual(rows[("bring", ("i1",))]["quests"], ["q1", "q2"])
+        self.assertEqual(rows[("keys", ("i2",))]["count"], 1)       # a key is not used up
+
+    def test_several_objectives_of_one_quest_add_up(self):
+        # "The Walls Have Eyes": three objectives, each plants one WI-FI Camera -> three cameras go on the packing list
+        cat = catalog([task("walls", objectives=[obj("plantItem", [CUSTOMS], items=["i1"], count=1) for _ in range(3)])])
+        n = needs.needs_for_task(cat, cat.tasks["walls"], "customs")
+        self.assertEqual([x["count"] for x in n["bring"]], [1, 1, 1])  # the quest card lists each objective
+        rows = needs.packing_list(cat, {"walls": n})
+        self.assertEqual([(r["section"], r["count"]) for r in rows], [("bring", 3)])
+
+    def test_markers_and_keys_are_not_used_up(self):
+        cat = catalog([
+            task("m1", objectives=[obj("mark", [CUSTOMS], markerItem="i1"), obj("mark", [CUSTOMS], markerItem="i1")]),
+            task("m2", objectives=[obj("mark", [CUSTOMS], markerItem="i1")]),
+            task("k1", objectives=[obj("visit", [CUSTOMS], requiredKeys=[["i2"]]), obj("visit", [CUSTOMS], requiredKeys=[["i2"]])]),
+        ])
+        plan = {q: needs.needs_for_task(cat, cat.tasks[q], "customs") for q in ("m1", "m2", "k1")}
+        rows = {r["section"]: r for r in needs.packing_list(cat, plan)}
+        self.assertEqual(rows["bring"]["count"], 1)  # one marker for all three objectives in two quests
+        self.assertEqual(rows["keys"]["count"], 1)   # one key for both objectives
+
+    def test_things_to_use_up_add_up_across_quests(self):
+        cat = catalog([task("a1", objectives=[obj("useItem", [CUSTOMS], useAny=["i1"], count=2)]),
+                       task("a2", objectives=[obj("useItem", [CUSTOMS], useAny=["i1"], count=3)])])
+        plan = {q: needs.needs_for_task(cat, cat.tasks[q], "customs") for q in ("a1", "a2")}
+        self.assertEqual([r["count"] for r in needs.packing_list(cat, plan)], [5])
 
     def test_find_and_give_with_same_items_count_once(self):
         cat = catalog([task("q", objectives=[
