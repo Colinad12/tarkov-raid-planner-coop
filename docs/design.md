@@ -42,7 +42,7 @@ tarkov-raid-planner v1.6.0.
   Each player computes the route locally from the shared plan, so no game data is needed on the server.
 - The local server's Content-Security-Policy allows exactly one extra origin: the saved co-op server. Changing it reloads the page.
 - `app/updater.py` points to this repository, otherwise a higher version number of the original project would update the
-  co-op away. While this repository is private, update checks report an error and nothing is installed.
+  co-op away. The repository is public, so the anonymous update check works for everyone who has the co-op zip.
 
 ## Open questions
 

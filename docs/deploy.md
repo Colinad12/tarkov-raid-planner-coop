@@ -12,7 +12,7 @@ restarting it deletes all rooms. Players create a new room afterwards.
 ## A. Quick test inside your home network (http, no domain)
 
 ```bash
-git clone https://github.com/Colinad12/tarkov-raid-planner-coop.git   # private repo: needs a login or deploy key, or copy the folder with scp
+git clone https://github.com/Colinad12/tarkov-raid-planner-coop.git
 cd tarkov-raid-planner-coop
 docker compose -f docker-compose.lan.yml up -d --build
 curl http://localhost:8780/healthz        # {"ok": true, "rooms": 0}
