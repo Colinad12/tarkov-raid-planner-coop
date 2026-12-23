@@ -8,7 +8,7 @@ import secrets
 import threading
 import time
 
-from . import config, exporter, geo, logparser, mapassets, mapgroups, needs, net, profile, quests, route, tarkovdata, updater, wiki
+from . import config, exporter, geo, hideout, logparser, mapassets, mapgroups, needs, net, profile, quests, route, tarkovdata, updater, wiki
 
 TRADER_ORDER = ["Prapor", "Therapist", "Skier", "Peacekeeper", "Mechanic", "Ragman", "Jaeger", "Fence",
                 "Lightkeeper", "Ref", "BTR Driver"]
@@ -141,6 +141,7 @@ class Planner:
                                   for f in found],
             "coop": {"url": cfg["coop_url"], "name": cfg["coop_name"]},
             "has_data": catalog is not None,
+            "has_hideout": bool(catalog is not None and catalog.hideout),
             "has_maps": bool(mapassets.load(self.maps_dir)),
             "data": ({k: self._meta["meta"].get(k) for k in ("mode", "lang", "fetched_at")} if catalog else None),
         }
@@ -179,6 +180,34 @@ class Planner:
                        auto_update=bool(payload.get("auto_update", cfg["auto_update"])))
             config.save(cfg, self.config_path)
         return self.state()
+
+    # --- Hideout ----------------------------------------------------------------------------------------------
+
+    def hideout_view(self):
+        catalog = self.catalog()
+        if catalog is None or not catalog.hideout:
+            return {"available": False, "stations": []}
+        return hideout.view(catalog, profile.load(self.profile_path)["hideout"])
+
+    def set_hideout_level(self, station_id, level):
+        """The user tells the planner the current level of a station (it is in no log file). Out of range is clamped."""
+        catalog = self.catalog()
+        if catalog is None or station_id not in catalog.hideout:
+            raise SetupError("Unknown hideout station.")
+        try:
+            level = max(0, min(int(level), hideout.top(catalog.hideout[station_id])))
+        except (TypeError, ValueError):
+            raise SetupError("The level must be a number.")
+        with self._lock:
+            data = profile.load(self.profile_path)
+            profile.set_hideout_level(data, station_id, level)
+            profile.save(self.profile_path, data)
+
+    def hideout_plan(self, targets):
+        catalog = self.catalog()
+        if catalog is None or not catalog.hideout:
+            return None
+        return hideout.plan(catalog, profile.load(self.profile_path)["hideout"], targets if isinstance(targets, dict) else {})
 
     # --- Co-op ------------------------------------------------------------------------------------------------
 

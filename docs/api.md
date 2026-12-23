@@ -145,9 +145,21 @@ a friend this is fine as long as the zip contains a note with author and license
 `data/maps/ATTRIBUTION.txt` is included) and nothing is sold. The files can be downloaded with `urllib`
 (`assets.tarkov.dev/maps/svg/*.svg`, e.g. Streets 335 KB), so they can be shipped or downloaded when updating.
 
+## Structure of `hideout`
+
+`/{mode}/hideout` is a dict by station id (26 stations in PvE, names are translation keys like `hideout_area_14_name` in
+`hideout_<language>`, which has about 120 keys). Per station: `id, name, normalizedName, areaType, imageLink, levels[]`.
+Levels are numbered 1..N (level 0 = not built; the Stash has 4, the Defective Wall 6, most stations 3, some only 1).
+Per level: `level, constructionTime` (seconds), `itemRequirements[]` (`item`, `count`, `attributes.foundInRaid`; 76 of 317
+requirements are found-in-raid), `stationLevelRequirements[]` (`station`, `level`), `traderRequirements[]`
+(`requirementType: "level"`, `value`, `trader`), `skillRequirements[]` (`skill` as a CamelCase name such as `HideoutManagement`,
+`level`), plus `bonuses` and `description` that the planner does not use.
+The `hideout` files are blocked with HTTP 403 for requests without a `User-Agent`; the planner's downloader sends one.
+
 ## What is in the cache
 
 `data/cache.json` (about 1 MB instead of about 29 MB of raw data): `meta` (mode, language, download time, Last-Modified per
 file), `maps` (trimmed), `tasks` (trimmed, with translated texts, `failOn`, `otherRequirements` kinds), `items` (only
-those referenced by objectives/keys/extracts, about 1200), `traders`. The cache holds public game data only, nothing from
+those referenced by objectives/keys/extracts/hideout upgrades, about 1300), `traders`, `hideout` (stations with levels:
+`items` `{item, count, fir}`, `stations`, `traders`, `skills`, `time`; missing in caches from before v1.2.0). The cache holds public game data only, nothing from
 your logs.

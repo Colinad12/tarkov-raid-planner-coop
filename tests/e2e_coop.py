@@ -296,6 +296,24 @@ async def main():
         await B.ev("loadMap('customs').then(() => 1)")
         check("B keeps its local selection logic after leaving", await B.ev("app.view.map.key === 'customs'"))
 
+        # --- hideout upgrades (personal, not part of the room)
+        await B.ev("document.getElementById('btn-hideout').click()")
+        check("hideout page opens with all stations", await B.wait("document.body.classList.contains('on-hideout') && document.querySelectorAll('#hideout-page .station').length >= 20"))
+        generator = "[...document.querySelectorAll('#hideout-page .station')].find((c) => c.querySelector('.name').textContent === 'Generator')"
+        await B.ev(generator + ".querySelectorAll('button')[1].click()")  # the + button
+        check("+ raises the level of a station", await B.wait(generator + ".querySelector('.hlevel').textContent === '1/3'"))
+        await B.ev("(() => { const s = " + generator + ".querySelector('select'); s.value = '3'; s.dispatchEvent(new Event('change')); })()")
+        check("the plan sums up the chosen upgrade", await B.wait("document.getElementById('hideout-page').innerText.includes('Generator: level 1 → 3')"),
+              await B.ev("document.getElementById('hideout-page').innerText.slice(0, 300)"))
+        check("items are listed", await B.ev("document.querySelector('#hideout-page ul.pack') !== null"))
+        import base64
+        shot = await B.cmd("Page.captureScreenshot", format="png")
+        open(os.path.join(SCRATCH, "hideout-b.png"), "wb").write(base64.b64decode(shot["data"]))
+        check("no stray 'null' on the hideout page", "null" not in await B.ev("document.getElementById('hideout-page').innerText"))
+        await B.ev("document.querySelector('#maps button[data-key=\"customs\"]').click()")
+        check("choosing a map leaves the hideout page", await B.wait("!document.body.classList.contains('on-hideout') && app.page === 'map'"))
+        await B.wait("app.route && app.route.spawn_areas", 20)
+
         # --- spawn and extract only last for one run of the planner
         spawn_key = await B.ev("app.route.spawn_areas[0].key")
         extract_id = await B.ev("app.route.extracts[0].id")
@@ -309,6 +327,10 @@ async def main():
         check("spawn and extract are forgotten after a restart of the planner",
               await B.wait("app.view && app.view.map.key === 'customs' && app.spawn === null && app.extract === null", 20),
               await B.ev("app.spawn + ' ' + app.extract"))
+
+        check("hideout level is kept after a restart, the plan is not",
+              await B.wait("app.state && Object.keys(app.hideoutTargets).length === 0")
+              and await B.ev("api('/api/hideout').then((v) => v.stations.find((s) => s.name === 'Generator').level)") == 1)
 
         # --- expired / unknown room
         await B.ev("coop.connect('" + "z" * 22 + "')")

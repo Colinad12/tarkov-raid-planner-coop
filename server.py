@@ -105,6 +105,8 @@ def make_handler(planner):
                 return self._send(200, planner.state())
             if parts == ["maps"]:
                 return self._send(200, planner.maps())
+            if parts == ["hideout"]:
+                return self._send(200, planner.hideout_view())
             if parts == ["coop", "quests"]:
                 return self._send(200, planner.coop_quests())
             if len(parts) == 2 and parts[0] == "map":
@@ -118,6 +120,12 @@ def make_handler(planner):
         def _api_post(self, path, body):
             if path == "/api/setup":
                 return self._send(200, planner.setup(body))
+            if path == "/api/hideout/level":
+                planner.set_hideout_level(body.get("station"), body.get("level"))
+                return self._send(200, planner.hideout_view())
+            if path == "/api/hideout/plan":
+                result = planner.hideout_plan(body.get("targets"))
+                return self._send(200, result) if result is not None else self._send(404, {"error": "Hideout data missing"})
             if path == "/api/coop/config":
                 return self._send(200, planner.set_coop(body.get("url"), body.get("name")))
             if path == "/api/check-log-dir":

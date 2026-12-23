@@ -16,6 +16,7 @@ class Catalog:
         self.maps = cache["maps"]
         self.items = cache["items"]
         self.traders = cache["traders"]
+        self.hideout = cache.get("hideout") or {}  # missing in caches from before the hideout feature
         self.group_of = {mid: mapgroups.group_key(m["normalizedName"]) for mid, m in self.maps.items()}
         self.group_names = {}
         for mid, m in self.maps.items():

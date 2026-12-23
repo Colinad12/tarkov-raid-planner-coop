@@ -171,6 +171,20 @@ dialog label input, dialog label select { margin-top: 4px; }
 dialog fieldset { border: 1px solid var(--line); border-radius: 5px; margin: 10px 0; }
 dialog label.inline { display: inline-block; margin-right: 16px; }
 dialog label.inline input { width: auto; }
+.nav-title { margin-top: 18px; }
+.col-hideout { display: none; grid-column: 2 / span 2; }
+body.on-hideout .col-hideout { display: block; }
+body.on-hideout .col-quests, body.on-hideout .col-result { display: none; }
+.hideout-grid { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(300px, 1fr); gap: 20px; }
+@media (max-width: 1000px) { .col-hideout { grid-column: auto; } .hideout-grid { grid-template-columns: 1fr; } }
+.station { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; }
+.station-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.station-head .name { font-weight: 600; flex: 1; min-width: 120px; }
+.station .hlevel { min-width: 3em; text-align: center; font-variant-numeric: tabular-nums; }
+.station select { width: auto; }
+.station.planned { border-color: var(--accent); }
+.prereq.ok { color: var(--accent-2); }
+.prereq.bad { color: var(--warn); }
 button.on { border-color: var(--accent-2); color: var(--accent-2); }
 .badge.coop { color: var(--info); border-color: var(--info); }
 .linkrow { display: flex; gap: 6px; }

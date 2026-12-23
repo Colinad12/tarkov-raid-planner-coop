@@ -52,6 +52,9 @@ const HIDDEN_LABELS = {
 
 const app = {
   loadSeq: 0, // counts loadMap calls: a late answer of an older call must not overwrite a newer map
+  page: "map", // "map" = quests and plan, "hideout" = hideout upgrades
+  hideoutTargets: {}, // station id -> level the player wants to reach, only for this run of the planner
+  hideoutPlan: null, // summed needs of those targets (also shown in the raid plan as "find in raid")
   search: "", state: null, maps: [], mapKey: null, view: null, selected: new Set(), plan: null, openPreds: new Set(), busy: false,
   route: null, order: null, spawn: null, extract: null, zoom: { z: 1, x: 0, y: 0 },
   mode: "plan", // "plan" = planning, "route" = route mode with the large map
@@ -74,8 +77,11 @@ async function init() {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => { app.search = e.target.value.trim(); if (app.view) renderQuests(); }, 200);
   });
+  $("btn-hideout").addEventListener("click", openHideout);
   await refreshState();
   if (!app.state.configured) openSetup(true);
+  app.hideoutTargets = loadHideoutTargets();
+  await loadHideoutPlan();
   await loadMaps();
   const wanted = (location.hash.match(/^#map=([\w-]+)$/) || [])[1] || store.get("lastMap", null);
   if (wanted && app.maps.some((m) => m.key === wanted)) await loadMap(wanted);
@@ -104,6 +110,9 @@ function renderBanner() {
       h("button", { class: "primary", onclick: updateData }, "Download now")));
   } else if (data.mode !== config.mode) {
     rows.push(h("div", { class: "banner-row" }, h("span", {}, `The game data is for ${data.mode.toUpperCase()}, but you play ${config.mode.toUpperCase()}.`),
+      h("button", { class: "primary", onclick: updateData }, "Update data")));
+  } else if (!app.state.has_hideout) {
+    rows.push(h("div", { class: "banner-row" }, h("span", {}, "New: hideout upgrades. They need a one-time data update (about 1 MB)."),
       h("button", { class: "primary", onclick: updateData }, "Update data")));
   }
   banner.append(...rows);
@@ -148,14 +157,16 @@ async function loadMaps() {
 
 function markCurrentMap() {
   for (const button of document.querySelectorAll("#maps button")) {
-    button.setAttribute("aria-current", String(button.dataset.key === app.mapKey));
+    button.setAttribute("aria-current", String(app.page !== "hideout" && button.dataset.key === app.mapKey));
   }
+  $("btn-hideout").setAttribute("aria-current", String(app.page === "hideout"));
 }
 
 // --- Load a map (syncs with the log first) -------------------------------------------------------------------
 
 // Choosing another map starts with nothing selected. Reloading the same map (re-sync, Done, update) keeps the selection.
 async function loadMap(key) {
+  leaveHideout(); // choosing a map (also by a teammate in a room) shows the quests again
   const sameMap = key === app.mapKey;
   const seq = ++app.loadSeq;
   app.mapKey = key;
@@ -433,6 +444,10 @@ function renderPlan() {
         h("li", { class: o.here ? "" : "elsewhere", title: o.here ? "" : "Other location" }, o.text + (o.optional ? " (optional)" : ""))))));
     nodes.push(card);
   }
+  if (app.hideoutPlan && app.hideoutPlan.find.length) { // items for the planned hideout upgrades that can only be found in a raid
+    nodes.push(h("div", { class: "card" }, h("h3", {}, "Hideout upgrades: find in raid"),
+      app.hideoutPlan.find.map((row) => h("div", { class: "need" }, h("span", { class: "count" }, row.count + "× "), row.name, h("span", { class: "fir" }, "FiR")))));
+  }
   const rows = plan.packing.map((row) => {
     const done = packChecked.has(row.key);
     const label = row.alts.length ? folding("pack:" + row.key, h("summary", {}, row.label), h("ul", {}, row.alts.map((n) => h("li", {}, n)))) : row.label;
@@ -449,6 +464,124 @@ function renderPlan() {
   nodes.push(h("div", { class: "card" }, h("h3", {}, "Packing list"),
     rows.length ? h("ul", { class: "pack" }, rows) : h("p", { class: "muted small" }, "Nothing to bring for this selection.")));
   $("result").replaceChildren(...nodes);
+}
+
+// --- Hideout upgrades ---------------------------------------------------------------------------------------
+// The logs do not know the hideout levels, so the player enters the current level of each station. The server sums the
+// items of the upgrades the player plans (targets), split into "find in raid" and everything else. Personal: not shared.
+
+function loadHideoutTargets() { // like the ticked stops: only for the current run of the planner
+  const saved = store.get("hideout:targets", {});
+  return saved.session === app.state.session && saved.targets ? saved.targets : {};
+}
+
+function saveHideoutTargets() { store.set("hideout:targets", { session: app.state.session, targets: app.hideoutTargets }); }
+
+async function loadHideoutPlan() {
+  app.hideoutPlan = null;
+  if (!app.state.has_hideout || !Object.keys(app.hideoutTargets).length) return;
+  try { app.hideoutPlan = await api("/api/hideout/plan", { targets: app.hideoutTargets }); } catch { /* data missing: no card */ }
+}
+
+async function openHideout() {
+  app.page = "hideout";
+  document.body.classList.add("on-hideout");
+  markCurrentMap();
+  await renderHideout();
+}
+
+function leaveHideout() {
+  if (app.page !== "hideout") return;
+  app.page = "map";
+  document.body.classList.remove("on-hideout");
+  markCurrentMap();
+}
+
+function duration(seconds) {
+  const hours = Math.round(seconds / 3600);
+  if (hours >= 48) return `${Math.floor(hours / 24)} d` + (hours % 24 ? ` ${hours % 24} h` : "");
+  return hours >= 1 ? `${hours} h` : `${Math.max(1, Math.round(seconds / 60))} min`;
+}
+
+async function setStationLevel(id, level) {
+  await api("/api/hideout/level", { station: id, level });
+  await renderHideout();
+}
+
+function stationCard(s) {
+  const target = app.hideoutTargets[s.id] || 0;
+  const next = s.next;
+  const options = [h("option", { value: "0" }, "not planned")];
+  for (let level = s.level + 1; level <= s.max; level++) options.push(h("option", { value: String(level), selected: target === level }, `up to level ${level}`));
+  const head = h("div", { class: "station-head" },
+    h("span", { class: "name" }, s.name),
+    h("button", { class: "small", "aria-label": "Lower level of " + s.name, disabled: s.level === 0, onclick: () => setStationLevel(s.id, s.level - 1) }, "−"),
+    h("span", { class: "hlevel", title: "Current level / highest level" }, `${s.level}/${s.max}`),
+    h("button", { class: "small", "aria-label": "Raise level of " + s.name, disabled: s.level === s.max, onclick: () => setStationLevel(s.id, s.level + 1) }, "+"),
+    next ? h("select", { "aria-label": "Plan " + s.name, onchange: async (e) => {
+      const level = Number(e.target.value);
+      if (level) app.hideoutTargets[s.id] = level; else delete app.hideoutTargets[s.id];
+      saveHideoutTargets();
+      await renderHideout();
+    } }, options) : h("span", { class: "muted small" }, "finished"));
+  if (!next) return h("div", { class: "station" }, head);
+  const detail = [
+    h("ul", {}, next.items.map((i) => h("li", {}, h("span", { class: "count" }, i.count + "× "), i.name, i.fir ? h("span", { class: "fir" }, "FiR") : null))),
+    ...next.stations.map((r) => h("div", { class: "prereq " + (r.met ? "ok" : "bad"), title: r.met ? "built" : "build this first" }, `${r.met ? "✓" : "✗"} ${r.name} level ${r.level}`)),
+    ...next.traders.map((r) => h("div", { class: "muted small" }, `Trader ${r.name} level ${r.level} (not checked)`)),
+    ...next.skills.map((r) => h("div", { class: "muted small" }, `Skill ${r.name} level ${r.level} (not checked)`)),
+  ];
+  return h("div", { class: "station" + (target ? " planned" : "") }, head,
+    folding("hid:" + s.id, h("summary", { class: "muted small" }, `Level ${next.level}: ${next.items.length} item types · ${duration(next.time)}`), ...detail));
+}
+
+function hideoutResult(plan) {
+  if (!plan || !plan.upgrades.length) {
+    return [h("p", { class: "muted" }, "Choose \"up to level …\" on the stations you want to upgrade next. The items you need are summed up here.")];
+  }
+  const itemList = (rows) => h("ul", { class: "pack" }, rows.map((r) => h("li", {}, h("span", { class: "count" }, r.count + "× "), r.name, r.fir ? h("span", { class: "fir" }, "FiR") : null)));
+  const cards = [h("div", { class: "card" }, h("h3", {}, "Upgrades"),
+    h("ul", {}, plan.upgrades.map((u) => h("li", {}, `${u.name}: level ${u.from} → ${u.to} (${duration(u.time)})`))),
+    h("p", { class: "muted small" }, `Build time in total: ${duration(plan.time)}`))];
+  if (plan.find.length) cards.push(h("div", { class: "card" }, h("h3", {}, "Find in raid"), itemList(plan.find)));
+  if (plan.other.length) cards.push(h("div", { class: "card" }, h("h3", {}, "Buy, barter or any origin"), itemList(plan.other)));
+  const before = [
+    ...plan.stations.map((r) => h("li", { class: r.status === "plan" ? "prereq ok" : "prereq bad" },
+      `${r.name} level ${r.level} for ${r.for.join(", ")} ` + (r.status === "plan" ? "(in this plan)" : "(not planned yet!)"))),
+    ...plan.traders.map((r) => h("li", { class: "muted" }, `Trader ${r.name} level ${r.level} for ${r.for.join(", ")} (not checked)`)),
+    ...plan.skills.map((r) => h("li", { class: "muted" }, `Skill ${r.name} level ${r.level} for ${r.for.join(", ")} (not checked)`)),
+  ];
+  if (before.length) cards.push(h("div", { class: "card" }, h("h3", {}, "Requirements"), h("ul", {}, before)));
+  return cards;
+}
+
+async function renderHideout() {
+  const root = $("hideout-page");
+  if (!app.state.has_hideout) {
+    root.replaceChildren(h("h2", {}, "Hideout upgrades"),
+      h("p", { class: "muted" }, "The game data on this PC has no hideout part yet. One data update (about 1 MB) adds it."),
+      h("button", { class: "primary", onclick: updateData }, "Update data"));
+    return;
+  }
+  let view;
+  try {
+    view = await api("/api/hideout");
+  } catch (error) {
+    root.replaceChildren(h("p", { class: "error" }, error.message));
+    return;
+  }
+  for (const s of view.stations) { // a plan that is reached or out of range is dropped
+    if (app.hideoutTargets[s.id] && (app.hideoutTargets[s.id] <= s.level || app.hideoutTargets[s.id] > s.max)) delete app.hideoutTargets[s.id];
+  }
+  saveHideoutTargets();
+  await loadHideoutPlan();
+  root.replaceChildren(h("div", { class: "hideout-grid" },
+    h("div", {},
+      h("h2", {}, "Hideout upgrades"),
+      h("p", { class: "muted small" }, "Set the level each station has now (the game does not log it). Choose how far you want to build; the items are summed up on the right."),
+      view.stations.map(stationCard)),
+    h("div", {}, h("h2", {}, "What you need"), hideoutResult(app.hideoutPlan))));
+  if (app.plan) renderPlan(); // the raid plan lists the "find in raid" items too
 }
 
 // --- Map & route --------------------------------------------------------------------------------------------
@@ -812,9 +945,11 @@ async function updateData() {
   try {
     const result = await api("/api/update-data", {});
     $("btn-update").textContent = `Updated (${result.quests} quests)`;
+    const onHideout = app.page === "hideout";
     await refreshState();
     await loadMaps();
     if (app.mapKey) await loadMap(app.mapKey);
+    if (onHideout) await openHideout(); // loadMap went back to the quests
     if (result.warning) alert("The game data was updated, but: " + result.warning);
   } catch (error) {
     alert("Update failed.\n\n" + error.message); // the server explains what went wrong and that existing data is kept

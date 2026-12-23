@@ -3,6 +3,16 @@
 All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-23
+
+### Added
+- **Hideout upgrades** (left side, *Hideout > Upgrades*). Enter the current level of each station (+/−, kept in `user/`), choose
+  how far you want to build, and get the summed items of those upgrades: found in raid, buy/barter, build times and the
+  requirements (stations to build first, trader levels and skills as hints). The found-in-raid items also appear in the raid plan.
+- The game data now includes the hideout stations. Existing installations show a banner: one click on **Update data** loads it.
+  The shipped `data/cache.json` already has it.
+- `profile.json` holds the hideout levels (old files are upgraded automatically).
+
 ## [1.1.1] - 2026-12-23
 
 ### Fixed

@@ -74,6 +74,20 @@ after a game patch. That needs internet once, afterwards the planner works offli
 Quest actions are in the `...` menu of each quest: Done, Active, Objectives done, Reset, Mark as any location,
 show prerequisites (and mark them all as done), wiki link.
 
+## Hideout upgrades
+
+Click **Upgrades** under *Hideout* on the left. The game does not write your hideout levels into any log, so you tell the
+planner once: **+ / −** sets the level each station has now (it is remembered in `user/`). Then choose **up to level …** on the
+stations you want to build next. On the right you get the sum of everything the upgrades need:
+
+- **Find in raid** (the "FiR" items) and **Buy, barter or any origin**, summed over all levels you plan,
+- the build times, and the **requirements**: other stations you have to build first (marked when your plan already
+  contains them), trader levels and skills (shown only, the planner cannot see them).
+
+The "find in raid" items of your plan also show up in the raid plan next to the quest items. Your choices of "up to level"
+are forgotten when the planner restarts, the current levels are kept. The data comes from `json.tarkov.dev` (PvE or PvP like the
+rest). After an update of the planner one click on **Update data** loads it. The hideout is personal and never shared in co-op.
+
 ## Co-op (planning together)
 
 The **Co-op** button in the top bar connects your planner to a shared room on a co-op server (see

@@ -14,7 +14,7 @@ import time
 from . import net
 
 BASE = "https://json.tarkov.dev"
-DATASETS = ("tasks", "maps", "items", "traders")
+DATASETS = ("tasks", "maps", "items", "traders", "hideout")
 
 # Lists with more entries (e.g. "any item", sellItem with 3500 items) are not stored.
 MAX_ALTERNATIVES = 60
@@ -88,6 +88,8 @@ def build_cache(raw, mode, lang):
     for entry in maps.values():  # access keys of the map and payment items of the extracts
         _collect_ids([entry["accessKeys"], [e["transferItem"] for e in entry["extracts"]]], item_table, used)
 
+    hideout = _hideout(raw.get("hideout"), lambda key: text("hideout", key), item_table, used)
+
     # Normal items are translated in items_<language>, quest items in tasks_<language>.
     item_strings = {**strings["tasks"], **strings["items"]}
     items = {}
@@ -101,7 +103,34 @@ def build_cache(raw, mode, lang):
                if isinstance(t, dict) and "name" in t}
 
     return {"meta": {"mode": mode, "lang": lang, "source": BASE, "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%S")},
-            "maps": maps, "tasks": tasks, "items": items, "traders": traders}
+            "maps": maps, "tasks": tasks, "items": items, "traders": traders, "hideout": hideout}
+
+
+def _hideout(raw, text, item_table, used):
+    """Stations with their levels: items (found in raid or not), required station levels, trader levels, skills, build time.
+    A cache from an older version or a missing file gives an empty dict, the planner then asks for a data update."""
+    stations = {}
+    for station_id, station in _as_dict(raw).items():
+        levels = []
+        for level in station.get("levels") or []:
+            items = []
+            for need in level.get("itemRequirements") or []:
+                if need.get("item"):
+                    items.append({"item": need["item"], "count": need.get("count") or 1,
+                                  "fir": bool((need.get("attributes") or {}).get("foundInRaid"))})
+                    if need["item"] in item_table:
+                        used.add(need["item"])
+            levels.append({
+                "level": level["level"], "time": level.get("constructionTime") or 0, "items": items,
+                "stations": [{"station": r["station"], "level": r["level"]} for r in level.get("stationLevelRequirements") or []],
+                "traders": [{"trader": r["trader"], "level": r["value"]} for r in level.get("traderRequirements") or []
+                            if r.get("requirementType") == "level" and r.get("trader")],
+                "skills": [{"skill": r["skill"], "level": r["level"]} for r in level.get("skillRequirements") or []],
+            })
+        if levels:
+            stations[station_id] = {"id": station_id, "name": text(station.get("name") or station_id),
+                                    "levels": sorted(levels, key=lambda lv: lv["level"])}
+    return stations
 
 
 def _as_dict(value):

@@ -21,10 +21,20 @@ def load(path):
         if isinstance(data.get("overrides"), dict):
             if not isinstance(data.get("anywhere"), dict):
                 data["anywhere"] = {}
+            if not isinstance(data.get("hideout"), dict):
+                data["hideout"] = {}
             return data
     except (OSError, ValueError):
         pass
-    return {"overrides": {}, "anywhere": {}}
+    return {"overrides": {}, "anywhere": {}, "hideout": {}}
+
+
+def set_hideout_level(profile, station_id, level):
+    """Current level of a hideout station (the logs do not know it, so the user enters it). 0 = not built, not stored."""
+    if level > 0:
+        profile.setdefault("hideout", {})[station_id] = level
+    else:
+        profile.setdefault("hideout", {}).pop(station_id, None)
 
 
 def set_anywhere(profile, quest_id, flag):
