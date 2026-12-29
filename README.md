@@ -68,7 +68,8 @@ after a game patch. That needs internet once, afterwards the planner works offli
    Choose a **spawn area** and an **extract**; the stops are ordered into a short route from spawn to extract (several start routes, improved by 2-opt and Or-opt;
    straight line distances, the planner does not know the paths on the map). You can still drag stops into your own order.
    Drag stops to change the order.
-5. Click **Start route** for the large map with the stops and checkboxes at the side. **Esc** goes back.
+5. Click **Start route** for the large map with the stops and checkboxes at the side. **Esc** goes back to planning and keeps the plan;
+   **End route** (after the raid) clears the plan and reads the log again.
 6. **Export** saves a standalone HTML file (map, route, items) you can open on a second monitor. A copy goes to `export/`.
 
 Quest actions are in the `...` menu of each quest: What to do (the objectives of the quest), Done, Active, Objectives done, Reset, Mark as any location,

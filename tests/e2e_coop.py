@@ -364,6 +364,11 @@ async def main():
             errors.append(await page.ev("document.body.innerText.includes('Start failed')"))
         check("no start failure on screen", not any(errors))
 
+        # --- "End route" forgets the plan (here in the room, only A is left)
+        await A.ev("endRoute()")
+        check("End route clears selection and the shared plan", await A.wait("app.selected.size === 0 && !coop.hasPlan(app.mapKey)"),
+              await A.ev("app.selected.size"))
+
     failed = [n for n, ok in checks if not ok]
     print(f"\n{len(checks) - len(failed)}/{len(checks)} checks passed")
     return 1 if failed else 0

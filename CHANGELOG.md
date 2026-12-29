@@ -3,6 +3,13 @@
 All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-29
+
+### Added
+- **End route** button in route mode: when the raid is over it clears the whole plan (selected quests, spawn, extract, order,
+  ticked stops and packing list; in a room for everybody) and reads the log again, so quests finished in the raid show up as
+  done and nothing stays selected. **Esc** and **← Planning** still only go back and keep the plan.
+
 ## [1.5.0] - 2026-12-29
 
 ### Added

@@ -815,6 +815,20 @@ function stopRoute() {
   coop.syncMap(); // a teammate may have chosen another map while this player was in route mode
 }
 
+// "End route": the raid is over. Forget the whole plan (selection, spawn, extract, order, ticks, in a room for everyone) and read the log
+// again, so quests finished in the raid show up as done and nothing stays selected.
+async function endRoute() {
+  const key = app.mapKey;
+  stopRoute();
+  app.selected = new Set();
+  app.route = null; app.order = null; app.spawn = null; app.extract = null; app.plan = null;
+  store.set("route:" + key, {});
+  for (const kind of ["pack", "stops"]) store.set(`${kind}:${key}`, {});
+  coop.clearTicks(key);
+  coop.pushPlan(); // an empty selection removes the shared plan
+  await loadMap(key);
+}
+
 // Route mode: the quests in this plan. A click opens its objectives and the guide images of the Tarkov wiki
 // (map, "Spot 1" ...) as a visual help; a click on an image shows it large.
 const wikiCache = new Map(); // quest id -> answer of /api/wiki (or {error})
@@ -896,6 +910,7 @@ function renderRouteMode() {
     h("div", { class: "rm-head" },
       h("button", { class: "ghost", onclick: stopRoute, title: "Back to planning (Esc)" }, "← Planning"),
       h("strong", {}, app.view.map.name), h("span", { class: "spacer" }),
+      h("button", { class: "small", onclick: endRoute, title: "Raid finished: clear the plan and read the log again" }, "End route"),
       h("button", { class: "small", onclick: exportHtml, title: "Standalone HTML file for a second monitor" }, "Export")),
     h("div", { class: "rm-scroll" },
       h("div", { class: "progress" }, h("div", { class: "bar" }, bar), count),
