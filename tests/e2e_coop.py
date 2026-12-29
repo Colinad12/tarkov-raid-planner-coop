@@ -369,6 +369,11 @@ async def main():
         check("End route clears selection and the shared plan", await A.wait("app.selected.size === 0 && !coop.hasPlan(app.mapKey)"),
               await A.ev("app.selected.size"))
 
+        # --- prestige: the old quest history is forgotten
+        check("the prestige button is in the settings", await A.ev("!!document.getElementById('btn-prestige')"))
+        await A.ev("api('/api/quests/reset', {}).then(() => 1)")
+        check("after the reset the planner shares no quest status", await A.ev("api('/api/coop/quests').then((s) => Object.keys(s).length === 0)"))
+
     failed = [n for n, ok in checks if not ok]
     print(f"\n{len(checks) - len(failed)}/{len(checks)} checks passed")
     return 1 if failed else 0

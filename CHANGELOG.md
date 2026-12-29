@@ -3,6 +3,14 @@
 All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-29
+
+### Added
+- **Prestige reset:** Settings has a new button **I prestiged: forget old quest progress**. After a prestige the game resets
+  the quests, but the old log files still say "done" for all of them, so the planner (and the room's badges) showed every quest
+  as done. The button makes the planner ignore every log event and manual mark up to that moment; quests accepted or finished
+  afterwards count again. Hideout levels and "any location" marks are kept. A room gets the new status at once.
+
 ## [1.6.0] - 2026-12-29
 
 ### Added

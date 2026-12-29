@@ -265,8 +265,9 @@ class Planner:
     def _states(self, catalog):
         cfg = self.config()
         stats, cache = self.sync()
-        log_status = logparser.derive_status(cache, cfg["mode"])
-        overrides = profile.load(self.profile_path)["overrides"]
+        data = profile.load(self.profile_path)
+        log_status = logparser.derive_status(cache, cfg["mode"], since=data.get("quests_since") or 0)
+        overrides = data["overrides"]
         states = quests.infer(catalog, quests.known_states(log_status, overrides))
         info = quests.classify(catalog, states, cfg["pmc_level"], cfg["faction"])
         return stats, log_status, overrides, states, info
@@ -630,6 +631,15 @@ class Planner:
                 profile.clear_override(data, quest_id)
             else:
                 profile.set_override(data, quest_id, state)
+            profile.save(self.profile_path, data)
+
+    def reset_quests(self):
+        """After a prestige: forget everything the logs and the manual marks said about quests until now.
+        Later log events count again. Hideout levels and the "any location" marks are kept."""
+        with self._lock:
+            data = profile.load(self.profile_path)
+            data["quests_since"] = int(time.time())
+            data["overrides"] = {}
             profile.save(self.profile_path, data)
 
     def set_overrides(self, quest_ids, state):

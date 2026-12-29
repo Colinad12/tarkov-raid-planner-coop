@@ -72,6 +72,7 @@ async function init() {
   $("setup-form").addEventListener("submit", saveSetup);
   $("f-logdir").addEventListener("change", checkLogDir);
   $("btn-update-check").addEventListener("click", checkUpdateNow);
+  $("btn-prestige").addEventListener("click", resetQuests);
   let searchTimer = null;
   $("quest-search").addEventListener("input", (e) => {
     clearTimeout(searchTimer);
@@ -320,6 +321,17 @@ async function markAllDone() {
   if (!ids.length) return;
   if (!confirm(`Mark all ${ids.length} listed quests as done?\n\nOnly do this if you have already finished them. You can undo single quests with ⋯ > Reset.`)) return;
   await api("/api/override-many", { quests: ids, state: "done" });
+  await loadMap(app.mapKey);
+}
+
+// After a prestige the log files still tell the old story: ignore everything up to now and start with a clean quest list.
+async function resetQuests() {
+  if (!confirm("Forget all quest progress the log files and your manual marks show until now?\n\n"
+    + "Use this right after a prestige. Quests you accept or finish from now on are tracked again. "
+    + "Your hideout levels are kept.")) return;
+  await api("/api/quests/reset", {});
+  $("setup").close();
+  coop.lastQuests = ""; // the room gets the new, empty status
   await loadMap(app.mapKey);
 }
 

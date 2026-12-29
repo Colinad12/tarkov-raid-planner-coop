@@ -167,13 +167,16 @@ def sync(log_dir, cache_path):
     return cache, stats
 
 
-def derive_status(cache, mode="pve"):
-    """Last event per quest. Sorted by (dt, session, offset). Only sessions in the chosen mode."""
+def derive_status(cache, mode="pve", since=0):
+    """Last event per quest. Sorted by (dt, session, offset). Only sessions in the chosen mode.
+    Events before "since" (Unix seconds) are ignored: a prestige resets the quests, but the old log files stay."""
     latest = {}
     for entry in cache["files"].values():
         if entry.get("mode") not in (mode, None):
             continue
         for event in entry["events"]:
+            if event["dt"] < since:
+                continue
             key = (event["dt"], entry["session"], event["off"])
             if event["q"] not in latest or key > latest[event["q"]][0]:
                 latest[event["q"]] = (key, event)

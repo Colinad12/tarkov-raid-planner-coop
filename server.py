@@ -157,6 +157,9 @@ def make_handler(planner):
             if path == "/api/override-many":
                 ids = [q for q in body.get("quests", []) if isinstance(q, str)]
                 return self._send(200, {"marked": planner.set_overrides(ids, body.get("state"))})
+            if path == "/api/quests/reset":
+                planner.reset_quests()
+                return self._send(200, {"ok": True})
             if path == "/api/anywhere":
                 planner.set_anywhere(body.get("quest"), body.get("value"))
                 return self._send(200, {"ok": True})

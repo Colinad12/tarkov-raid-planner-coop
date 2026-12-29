@@ -194,6 +194,16 @@ class ServiceTests(Base):
             handle.write(chat("2025-03-13 20:05:00.000", 10, "pack", "description", 200))
         self.assertEqual(self.ids(self.planner.map_view("customs")["active"]), ["b", "pack"])
 
+    def test_reset_quests_after_a_prestige_forgets_old_events_and_marks(self):
+        self.planner.set_override("pack", "done")
+        self.planner.reset_quests()
+        self.assertEqual(self.planner.coop_quests(), {})  # nothing is shared as started or done any more
+        self.assertEqual(self.ids(self.planner.map_view("customs")["active"]), [])
+        future = int(time.time()) + 1000  # a quest accepted after the reset counts again
+        with open(self.push, "a", encoding="utf-8") as handle:
+            handle.write(chat("2025-03-13 20:05:00.000", 10, "pack", "description", future))
+        self.assertEqual(self.ids(self.planner.map_view("customs")["active"]), ["pack"])
+
     def test_override_wins_over_log_and_is_never_overwritten_by_sync(self):
         self.planner.set_override("b", "ready")
         with open(self.push, "a", encoding="utf-8") as handle:
