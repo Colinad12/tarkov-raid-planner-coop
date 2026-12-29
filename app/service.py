@@ -372,6 +372,18 @@ class Planner:
         return {"quest": quest_id, "predecessors": self._sorted(rows),
                 "bulk_marked": sum(1 for o in overrides.values() if o.get("via") == quest_id)}
 
+    def quest_info(self, quest_id):
+        """What a quest asks for: all its objectives with the maps they are on (the data has no story text)."""
+        catalog = self.catalog()
+        task = catalog.tasks.get(quest_id) if catalog else None
+        if task is None:
+            return None
+        objectives = []
+        for o in task["objectives"]:
+            maps = [catalog.maps[m]["name"] for m in o.get("maps") or [] if m in catalog.maps]
+            objectives.append({"text": o["description"], "optional": bool(o.get("optional")), "maps": maps})
+        return {"quest": quest_id, "name": task["name"], "objectives": objectives}
+
     def plan(self, group, quest_ids):
         """Needed items per chosen quest and the combined packing list."""
         catalog = self.catalog()

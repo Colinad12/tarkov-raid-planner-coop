@@ -216,6 +216,12 @@ class ServiceTests(Base):
         self.assertEqual(self.ids(self.planner.map_view("customs")["active"]), [])
         self.assertEqual(profile_text(), before)  # the override stays saved, the sync never changes it
 
+    def test_quest_info_lists_the_objectives(self):
+        info = self.planner.quest_info("a")
+        self.assertEqual(info["name"], "Quest a")
+        self.assertTrue(info["objectives"] and info["objectives"][0]["text"])
+        self.assertIsNone(self.planner.quest_info("nope"))
+
     def test_predecessors_only_on_request_and_bulk_mark(self):
         view = self.planner.map_view("customs")
         self.assertNotIn("predecessors", view)

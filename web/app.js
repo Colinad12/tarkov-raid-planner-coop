@@ -350,6 +350,20 @@ function questCard(q) {
       "Show this quest on every map and count all its objectives") : null,
     q.has_preds ? h("button", { class: "small", onclick: () => togglePreds(q.id) }, "Show prerequisites") : null,
     q.wiki ? h("a", { href: q.wiki, target: "_blank", rel: "noopener noreferrer" }, "Wiki") : null);
+  const info = h("div", { class: "preds", hidden: true });
+  const toggleInfo = async () => {
+    info.hidden = !info.hidden;
+    if (info.hidden || info.childNodes.length) return;
+    info.replaceChildren(h("span", { class: "muted" }, "Loading …"));
+    try {
+      const data = await api(`/api/quest/${encodeURIComponent(q.id)}/info`);
+      info.replaceChildren(h("strong", {}, "What to do"), h("ul", { class: "objectives" }, data.objectives.map((o) =>
+        h("li", {}, o.text + (o.optional ? " (optional)" : "") + (o.maps.length ? ` [${o.maps.join(", ")}]` : "")))));
+    } catch (error) {
+      info.replaceChildren(h("span", { class: "error" }, error.message));
+    }
+  };
+  actions.prepend(h("button", { class: "small", onclick: toggleInfo }, "What to do"));
   const preds = h("div", { class: "preds", id: "preds-" + q.id, hidden: !app.openPreds.has(q.id) });
   if (app.openPreds.has(q.id)) fillPreds(q.id, preds);
 
@@ -364,7 +378,7 @@ function questCard(q) {
         actions.hidden = !actions.hidden;
         actions.hidden ? openKeys.delete("actions:" + q.id) : openKeys.add("actions:" + q.id);
       } }, "⋯")),
-    actions, preds);
+    actions, info, preds);
 }
 
 // --- Prerequisites (only on request) -------------------------------------------------------------------------

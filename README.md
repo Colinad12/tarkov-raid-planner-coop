@@ -71,7 +71,7 @@ after a game patch. That needs internet once, afterwards the planner works offli
 5. Click **Start route** for the large map with the stops and checkboxes at the side. **Esc** goes back.
 6. **Export** saves a standalone HTML file (map, route, items) you can open on a second monitor. A copy goes to `export/`.
 
-Quest actions are in the `...` menu of each quest: Done, Active, Objectives done, Reset, Mark as any location,
+Quest actions are in the `...` menu of each quest: What to do (the objectives of the quest), Done, Active, Objectives done, Reset, Mark as any location,
 show prerequisites (and mark them all as done), wiki link.
 
 ## Hideout upgrades

@@ -115,6 +115,9 @@ def make_handler(planner):
             if len(parts) == 3 and parts[0] == "quest" and parts[2] == "predecessors":
                 result = planner.predecessors(parts[1])
                 return self._send(200, result) if result else self._send(404, {"error": "Unknown quest"})
+            if len(parts) == 3 and parts[0] == "quest" and parts[2] == "info":
+                result = planner.quest_info(parts[1])
+                return self._send(200, result) if result else self._send(404, {"error": "Unknown quest"})
             return self._send(404, {"error": "Unknown"})
 
         def _api_post(self, path, body):

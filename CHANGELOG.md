@@ -3,6 +3,12 @@
 All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-29
+
+### Added
+- **What to do:** the ⋯ menu of every quest in the quest list has a new button that shows what the quest asks for: all its
+  objectives (optional ones marked) with the maps they are on. Loaded only on click (`GET /api/quest/<id>/info`).
+
 ## [1.4.0] - 2026-12-23
 
 ### Added
